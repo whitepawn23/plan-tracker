@@ -1,7 +1,7 @@
 /**
- * Pruebas MCP por Streamable HTTP con SQLite en memoria y metadatos sintéticos.
- * Comprueba contratos anunciados, escrituras, aislamiento y diagnósticos; los
- * clientes abiertos por la suite se cierran en el hook `after`.
+ * Streamable HTTP MCP tests with in-memory SQLite and synthetic metadata.
+ * Verify advertised contracts, writes, isolation, and diagnostics; tests
+ * clients opened by the suite are closed in the `after` hook.
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -21,7 +21,7 @@ const clients: Client[] = [];
 let endpoint: URL;
 let client: Client;
 
-/** Negocia una versión concreta para contrastar contratos MCP compatibles. */
+/** Negotiates a specific version to compare compatible MCP contracts. */
 async function connect(protocolVersion: string) {
   const connection = new Client({ name: "contract-test", version: "1.0.0" }, {
     supportedProtocolVersions: [protocolVersion],
@@ -43,20 +43,20 @@ after(async () => {
   await server?.close();
 });
 
-/** Contextos ficticios distintos para verificar aislamiento y redacción. */
+/** Distinct synthetic contexts for verifying isolation and redaction. */
 const sessionA = { "openai/session": "synthetic-private-session-a" };
 const sessionB = { "openai/session": "synthetic-private-session-b" };
-/** Construye una solicitud válida con datos inventados para cada caso. */
+/** Builds a valid request with synthetic data for each case. */
 const makePlan = (title: string) => ({
-  title, objective: "Revisar datos inventados", operationId: randomUUID(),
-  description: "Detectar discrepancias en las fichas de muestra.",
+  title, objective: "Review synthetic records", operationId: randomUUID(),
+  description: "Detect discrepancies in the sample records.",
   activities: [
-    { title: "Inspeccionar", description: "Localizar fichas incompletas." },
-    { title: "Comparar", description: "Contrastar fichas con el catálogo." },
-    { title: "Verificar", description: "Revisar los recuentos de anomalías." },
+    { title: "Inspect", description: "Find incomplete records." },
+    { title: "Compare", description: "Compare records with the catalog." },
+    { title: "Verify", description: "Review anomaly counts." },
   ],
 });
-/** Envía una llamada a la sesión MCP compartida por esta suite. */
+/** Sends a call through the MCP session shared by this suite. */
 async function call(name: string, args = {}, metadata?: Record<string, unknown>) {
   const result = await client.callTool({ name, arguments: args, _meta: metadata });
   return { ...result, structuredContent: result.structuredContent as Record<string, unknown> | undefined };
@@ -82,7 +82,7 @@ test("discovers seven tools, server instructions and the thread UI resource", as
       assert.equal(tool.annotations?.readOnlyHint, !["plan_activate", "plan_create", "plan_update"].includes(tool.name));
     }
     const panel = tools.find(({ name }) => name === "plan_panel")!;
-    assert.equal(panel.title, "Panel del plan de trabajo");
+    assert.equal(panel.title, "Work plan panel");
     const uri = "ui://agent-plan-tracker/v4/panel.html";
     assert.deepEqual(panel._meta?.["openai/ui"], { entrypoints: [{ type: "thread" }] });
     assert.deepEqual(panel._meta?.ui, { resourceUri: uri, visibility: ["model", "app"] });
@@ -96,7 +96,7 @@ test("discovers seven tools, server instructions and the thread UI resource", as
 });
 
 test("writes are atomic, revisioned and idempotent, with optimistic concurrency", async () => {
-  const input = makePlan("Ejercicio de revisión");
+  const input = makePlan("Review exercise");
   const { description, ...missingDescription } = input;
   for (const args of [missingDescription, { ...input, description: "  " }, { ...input, description: "x".repeat(241) }]) {
     assert.equal((await call("plan_create", args, sessionA)).isError, true);
@@ -125,7 +125,7 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
 
   const changes = [
     { type: "set_status", activityId: first, status: "completed" },
-    { type: "set_status", activityId: second, status: "blocked", blockedReason: "Falta una ficha ficticia" },
+    { type: "set_status", activityId: second, status: "blocked", blockedReason: "A synthetic record is missing." },
     { type: "set_status", activityId: third, status: "cancelled" },
   ];
   const writes = await Promise.all([
@@ -136,7 +136,7 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
   const updated = planSchema.parse(winner.structuredContent?.plan);
   assert.equal(updated.revision, 3);
   assert.equal(updated.progressPercent, 50);
-  assert.equal(updated.activities[1].blockedReason, "Falta una ficha ficticia");
+  assert.equal(updated.activities[1].blockedReason, "A synthetic record is missing.");
   assert.equal(updated.currentActivityId, null);
   assert.deepEqual(writes.find(({ isError }) => isError)?.structuredContent, { code: "revision_conflict", revision: 3 });
 
@@ -149,12 +149,12 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
 test("isolates automatic lookups, supports manual panel recovery and redacts raw metadata", async () => {
   const logStart = logs.length;
   const correlationA = { "openai/session": "synthetic-private-session-correlation-a" };
-  const expected = planSchema.parse((await call("plan_create", makePlan("Conversación A"), correlationA)).structuredContent?.plan);
+  const expected = planSchema.parse((await call("plan_create", makePlan("Conversation A"), correlationA)).structuredContent?.plan);
   const lookupA = await call("plan_get", { view: "panel" }, correlationA);
   const a = readOutput.parse(lookupA.structuredContent?.result);
   assert.equal(a.status, "snapshot");
   assert.deepEqual(a.plan, expected);
-  const planB = planSchema.parse((await call("plan_create", makePlan("Conversación B"), sessionB)).structuredContent?.plan);
+  const planB = planSchema.parse((await call("plan_create", makePlan("Conversation B"), sessionB)).structuredContent?.plan);
   assert.notEqual(planB.planId, a.plan.planId);
   assert.equal((await call("plan_get", { planId: a.plan.planId }, sessionB)).structuredContent?.code, "plan_not_found");
   assert.deepEqual((await call("plan_get", { view: "panel" }, sessionB)).structuredContent,
@@ -174,12 +174,12 @@ test("isolates automatic lookups, supports manual panel recovery and redacts raw
   assert.equal(records[1].source, "panel");
   assert.notEqual(records[2].session, firstLabel);
   assert.ok(records.some(({ source, session }) => source === "panel" && session === "absent"));
-  assert.doesNotMatch(logs.join("\n"), /synthetic-private-session|Revisar datos|Bearer/);
+  assert.doesNotMatch(logs.join("\n"), /synthetic-private-session|Review synthetic records|Bearer/);
   assert.ok(!logs.join("\n").includes(a.plan.planId));
 });
 
 test("rejects invalid input and unexpected HTTP origins", async () => {
-  const invalid = await call("plan_create", { title: "Sin objetivo" });
+  const invalid = await call("plan_create", { title: "Missing objective" });
   assert.equal(invalid.isError, true);
   const crossOrigin = await fetch(endpoint, { method: "POST", headers: { Origin: "https://externo.example" } });
   assert.equal(crossOrigin.status, 403);
@@ -240,7 +240,7 @@ test("selects and pages independent plans with guarded switches and scoped histo
   assert.equal((await call("plan_history", { planId: first.planId }, sessionB)).structuredContent?.code, "plan_not_found");
   assert.ok(listOutput.parse((await call("plan_list", {}, sessionB)).structuredContent).plans.every(({ planId }) => planId !== first.planId));
   assert.equal((await call("plan_list", {})).structuredContent?.code, "context_required");
-  assert.equal((await call("plan_create", makePlan("Sin contexto"))).structuredContent?.code, "context_required");
+  assert.equal((await call("plan_create", makePlan("Missing context"))).structuredContent?.code, "context_required");
   assert.equal((await invoke("plan_get", { planId: randomUUID() })).structuredContent?.code, "plan_not_found");
 
   const start = await invoke("plan_update", update(third.planId, 1, [change(third.activities[0].activityId, "in_progress")]));
@@ -253,7 +253,7 @@ test("selects and pages independent plans with guarded switches and scoped histo
   const active = selections.find((result) => !result.isError)!.structuredContent!.planId as string;
   const inactive = active === first.planId ? second.planId : first.planId;
   assert.equal((await invoke("plan_list", { cursor: page.nextCursor })).structuredContent?.code, "invalid_cursor");
-  assert.equal((await invoke("plan_update", update(undefined, 3, [{ type: "add_activity", title: "Nueva", description: "Verificar un caso adicional." }], 3))).structuredContent?.code, "selection_conflict");
+  assert.equal((await invoke("plan_update", update(undefined, 3, [{ type: "add_activity", title: "New activity", description: "Verify an additional case." }], 3))).structuredContent?.code, "selection_conflict");
   const same = { planId: active, operationId: randomUUID() };
   assert.deepEqual((await invoke("plan_activate", same)).structuredContent, { planId: active, selectionRevision: 4, changed: false });
   const switchRequest = activate(inactive, 4);
@@ -266,7 +266,7 @@ test("selects and pages independent plans with guarded switches and scoped histo
   assert.equal(selected.result.plan.planId, inactive);
   const { revision, activities } = selected.result.plan;
   assert.equal(revision, inactive === first.planId ? 3 : 2);
-  const write = update(undefined, revision, [{ type: "rename_activity", activityId: activities[0].activityId, title: "Revisión ficticia" }], 5);
+  const write = update(undefined, revision, [{ type: "rename_activity", activityId: activities[0].activityId, title: "Synthetic revision" }], 5);
   const written = await invoke("plan_update", write);
   assert.equal(planSchema.parse(written.structuredContent?.plan).planId, inactive);
   assert.deepEqual((await invoke("plan_update", write)).structuredContent, written.structuredContent);
@@ -275,7 +275,7 @@ test("selects and pages independent plans with guarded switches and scoped histo
   const [switchResult, writeResult] = await Promise.all([
     invoke("plan_activate", activate(active, 5)),
     invoke("plan_update", update(undefined, revision + 1, [
-      { type: "add_activity", title: "Control", description: "Verificar otro caso de prueba." },
+      { type: "add_activity", title: "Control", description: "Verify another test case." },
     ], 5)),
   ]);
   assert.equal(switchResult.structuredContent?.planId, active);

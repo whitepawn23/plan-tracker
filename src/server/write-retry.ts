@@ -1,31 +1,31 @@
 /**
- * Coordina reintentos de escrituras ante contención SQLite fuera de cualquier
- * transacción. Vincula su cancelación al cierre del servidor y a la solicitud HTTP.
+ * Coordinates write retries for SQLite contention outside any transaction.
+ * Ties cancellation to server shutdown and the HTTP request.
  */
 import { setTimeout as delay } from "node:timers/promises";
 import { RetryableSqliteContention } from "../storage/sqlite.js";
 
-/** Presupuesto máximo que puede consumir una escritura reintentada. */
+/** Maximum time budget for a retried write. */
 const retryBudgetMs = 5000;
-/** Pausa inicial entre intentos completos que ya abandonaron su transacción. */
+/** Initial pause between complete attempts that have already left their transactions. */
 const firstRetryDelayMs = 25;
-/** Límite de crecimiento de la pausa entre intentos. */
+/** Maximum growth limit for the pause between attempts. */
 const maxRetryDelayMs = 100;
-/** Factor de crecimiento exponencial aplicado sin exceder el límite de pausa. */
+/** Exponential growth factor applied without exceeding the pause limit. */
 const retryBackoffFactor = 2;
-/** Máximo de solicitudes que pueden esperar reintentos simultáneamente. */
+/** Maximum number of requests that may wait for retries at once. */
 const maxPendingRetries = 32;
 
-/** Tipo de función que reejecuta una escritura transaccional completa. */
+/** Function type that reruns a complete transactional write. */
 export type WriteRetry = <T>(attempt: () => T) => Promise<T>;
 
 /**
- * Crea una política acotada de reintento para contención SQLite reconocida.
- * Cada invocación adquiere una plaza solo después del primer fallo; las señales
- * combinadas cancelan esperas por cierre del servidor o cierre de la petición.
- * @param shutdown Señal propiedad del ciclo de vida del servidor.
- * @param requestSignal Devuelve la señal de la solicitud HTTP actual, si existe.
- * @returns Reejecutor que propaga errores no reintentables y abortos de las señales.
+ * Creates a bounded retry policy for recognized SQLite contention.
+ * Each invocation acquires a slot only after the first failure; combined
+ * signals cancel waits on server shutdown or request closure.
+ * @param shutdown Signal owned by the server lifecycle.
+ * @param requestSignal Returns the current HTTP request signal, if available.
+ * @returns A rerunner that propagates non-retryable errors and signal aborts.
  */
 export function createWriteRetry(shutdown: AbortSignal, requestSignal: () => AbortSignal | undefined): WriteRetry {
   let pending = 0;

@@ -1,19 +1,19 @@
-/** Presenta actividades, estados derivados, descripciones y progreso jerárquico. */
+/** Presents activities, derived states, descriptions, and hierarchical progress. */
 import { ActivityStatus } from "../../domain/activity-status.js";
 import { useState } from "react";
 import type { Plan } from "../../domain/contracts.js";
 import { activityStatuses, formatPercent } from "./activity-status.js";
 
-/** Actividad proyectada por el contrato del panel. */
+/** Activity type projected by the panel contract. */
 export type Activity = Plan["activities"][number];
 
-/** Propiedades de la lista; el plan de la sesión es su fuente de verdad. */
+/** List properties; the session plan is the source of truth. */
 export interface ActivityListProps {
-  /** Snapshot cuya jerarquía y progreso se muestran. */
+  /** Snapshot whose hierarchy and progress are displayed. */
   plan: Plan;
 }
 
-/** Renderiza raíces y subactividades con expansión local por plan. */
+/** Renders root activities and subactivities with expansion local to each plan. */
 export function ActivityList({ plan }: ActivityListProps) {
   const [initialActivity] = useState(() => plan.activities.find(({ activityId, parentActivityId }) =>
     !parentActivityId && activityId === plan.currentActivityId)?.activityId);
@@ -27,9 +27,9 @@ export function ActivityList({ plan }: ActivityListProps) {
     if (siblings) siblings.push(activity);
     else groups.set(activity.parentActivityId, [activity]);
   }
-  /** Distingue la expansión del grupo hijo de la descripción de una actividad. */
+  /** Distinguishes child-group expansion from an activity description. */
   const groupKey = (id: string) => `group-${id}`;
-  /** Combina la expansión explícita con la apertura inicial del trabajo activo. */
+  /** Combines explicit expansion with the initial opening of active work. */
   const isOpen = (id: string) => expansion[id] ?? (
     id === (currentChild?.parentActivityId && groupKey(currentChild.parentActivityId))
     || id === currentChild?.activityId
@@ -41,19 +41,19 @@ export function ActivityList({ plan }: ActivityListProps) {
   ];
   const allExpanded = expandable.every(isOpen);
 
-  /** Actualiza en un único estado las filas incluidas en una acción de expansión. */
+  /** Updates all rows in one expansion action within a single state change. */
   function setActivityExpansion(ids: string[], open: boolean) {
     setExpansion((previous) => ({ ...previous, ...Object.fromEntries(ids.map((id) => [id, open])) }));
   }
 
-  /** Construye el contenido común de una actividad raíz o hija. */
+  /** Builds shared content for a root activity or subactivity. */
   function details(activity: Activity) {
     const { activityId, description, derivedReason } = activity;
     const open = isOpen(activityId);
     const descriptionId = `activity-description-${activityId}`;
     const reason = derivedReason && [
-      derivedReason.blocked && `${derivedReason.blocked} ${derivedReason.blocked === 1 ? "subactividad bloqueada" : "subactividades bloqueadas"}`,
-      derivedReason.deferred && `${derivedReason.deferred} ${derivedReason.deferred === 1 ? "subactividad aplazada" : "subactividades aplazadas"}`,
+      derivedReason.blocked && `${derivedReason.blocked} ${derivedReason.blocked === 1 ? "blocked subactivity" : "blocked subactivities"}`,
+      derivedReason.deferred && `${derivedReason.deferred} ${derivedReason.deferred === 1 ? "deferred subactivity" : "deferred subactivities"}`,
     ].filter(Boolean).join(" · ");
     return <>
       {description === undefined
@@ -75,7 +75,7 @@ export function ActivityList({ plan }: ActivityListProps) {
   return <>
     {expandable.length > 0 && <button className="link activity-toggle-all" type="button"
       onClick={() => setActivityExpansion(expandable, !allExpanded)}>
-      {allExpanded ? "Contraer todas" : "Expandir todas"}
+      {allExpanded ? "Collapse all" : "Expand all"}
     </button>}
     <ol className="activities">
       {plan.activities.filter(({ parentActivityId }) => !parentActivityId).map((activity) => {
@@ -88,13 +88,13 @@ export function ActivityList({ plan }: ActivityListProps) {
             {details(activity)}
             {subactivityProgress && <>
               <button className="subactivity-toggle" type="button" aria-expanded={open} aria-controls={key}
-                aria-label={`${activity.title}, ${subactivityProgress.completed} de ${subactivityProgress.total} subactividades, ${formatPercent.format(subactivityProgress.percent / 100)}`}
+                aria-label={`${activity.title}, ${subactivityProgress.completed} of ${subactivityProgress.total} subactivities, ${formatPercent.format(subactivityProgress.percent / 100)}`}
                 onClick={() => setActivityExpansion([key], !open)}>
-                <span>{subactivityProgress.completed} de {subactivityProgress.total} {subactivityProgress.total === 1 ? "subactividad" : "subactividades"}</span>
+                <span>{subactivityProgress.completed} of {subactivityProgress.total} {subactivityProgress.total === 1 ? "subactivity" : "subactivities"}</span>
                 <strong>{formatPercent.format(subactivityProgress.percent / 100)}</strong>
                 <span aria-hidden="true">{open ? "▾" : "▸"}</span>
               </button>
-              <progress className="subactivity-progress" aria-label={`Subactividades completadas de ${activity.title}`}
+              <progress className="subactivity-progress" aria-label={`Completed subactivities for ${activity.title}`}
                 value={subactivityProgress.percent} max={100} />
               <ol className="subactivities" id={key} hidden={!open}>
                 {groups.get(activityId)?.map((child) => <li key={child.activityId} className={child.status}>

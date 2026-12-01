@@ -1,15 +1,15 @@
-/** Agrega muestras NDJSON de los benchmarks dirigidos sin volver a medirlas. */
+/** Aggregates directed benchmark NDJSON samples without remeasuring them. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-/** Calcula rangos por nearest-rank sobre las observaciones de una celda. */
+/** Calculates nearest-rank ranges over observations in a cell. */
 function distribution(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const at = ratio => sorted[Math.ceil(sorted.length * ratio) - 1];
   return { n: sorted.length, min: sorted[0], p50: at(.5), p95: at(.95), p99: at(.99), max: sorted.at(-1) };
 }
 
-/** Agrupa filas por campos de escenario y agrega latencia, bytes y errores. */
+/** Groups rows by scenario fields and aggregates latency, bytes, and errors. */
 function group(records, fields) {
   const groups = Map.groupBy(records, row => JSON.stringify(fields.map(key => row[key])));
   return [...groups].map(([key, rows]) => ({

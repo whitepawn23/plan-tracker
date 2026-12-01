@@ -1,4 +1,4 @@
-/** Compone la vista del plan, su selección y la pantalla de preferencias del widget. */
+/** Composes the plan view, its selection, and the widget settings screen. */
 import { applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,10 +13,10 @@ import { PlanPicker } from "./components/plan-picker.js";
 import { usePanelPreferences } from "./hooks/use-panel-preferences.js";
 import { usePanelSession } from "./hooks/use-panel-session.js";
 
-/** Versión inyectada durante la compilación del bundle del panel. */
+/** Version injected while building the panel bundle. */
 declare const PANEL_VERSION: string;
 
-/** Pantalla raíz: mantiene navegación/foco y conecta presentación con hooks. */
+/** Root screen: manages navigation and focus, and connects presentation to hooks. */
 export function Panel() {
   const [referenceError, setReferenceError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -37,37 +37,37 @@ export function Panel() {
   const activeId = options.find(({ active }) => active)?.planId;
   const selectedOption = options.find(({ planId: id }) => id === (selectedId ?? activeId));
 
-  /** Devuelve el foco al título o al botón que inició el cambio de pantalla. */
+  /** Returns focus to the heading or button that started the screen change. */
   useEffect(() => {
     if (!focusAfterNavigation.current) return;
     (settingsOpen ? settingsTitle.current : settingsButton.current)?.focus();
   }, [settingsOpen]);
 
-  /** Cambia entre las dos vistas y agenda el foco en el encabezado correspondiente. */
+  /** Switches between the two views and schedules focus on the matching heading. */
   function navigate(toSettings: boolean) {
     focusAfterNavigation.current = true;
     setSettingsOpen(toSettings);
   }
 
-  /** Valida la referencia manual antes de solicitar una lectura a la sesión. */
+  /** Validates the manual reference before requesting a session read. */
   function loadReference(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = planId.safeParse(reference.trim());
     if (!id.success) {
-      setReferenceError("Introduce la referencia UUID que devolvió Plan Tracker.");
+      setReferenceError("Enter the UUID reference returned by Plan Tracker.");
       return;
     }
     setReferenceError("");
     requestReference(id.data);
   }
 
-  /** Borra el error de formulario al editar la referencia. */
+  /** Clears the form error when the reference is edited. */
   function editReference(value: string) {
     setReference(value);
     setReferenceError("");
   }
 
-  /** Borra la selección explícita y vuelve a seguir el plan asociado al chat. */
+  /** Clears the explicit selection and follows the plan associated with the chat. */
   function useChatLink() {
     setReference("");
     setReferenceError("");
@@ -78,19 +78,19 @@ export function Panel() {
     <header className="toolbar">
       {settingsOpen
         ? <div className="settings-heading">
-            <button className="settings-back" type="button" aria-label="Volver al plan"
-              title="Volver al plan" onClick={() => navigate(false)}><span aria-hidden="true">←</span></button>
-            <h1 id="settings-title" tabIndex={-1} ref={settingsTitle}>Configuración</h1>
+            <button className="settings-back" type="button" aria-label="Back to plan"
+              title="Back to plan" onClick={() => navigate(false)}><span aria-hidden="true">←</span></button>
+            <h1 id="settings-title" tabIndex={-1} ref={settingsTitle}>Settings</h1>
           </div>
         : <span className="brand"><span className="brand-mark" aria-hidden="true" />Plan Tracker</span>}
       <div className="toolbar-actions">
         {!settingsOpen && <>
-            <button className="icon-button" type="button" aria-label="Actualizar" title="Actualizar"
+            <button className="icon-button" type="button" aria-label="Refresh" title="Refresh"
               disabled={manualBusy || problem === "bridge_unavailable" || (!ready && problem !== "bridge")} onClick={refresh}>
               <span aria-hidden="true">↻</span>
             </button>
-            <button className="icon-button" type="button" ref={settingsButton} aria-label="Configuración"
-              title="Configuración" onClick={() => navigate(true)}><span aria-hidden="true">⚙</span></button>
+            <button className="icon-button" type="button" ref={settingsButton} aria-label="Settings"
+              title="Settings" onClick={() => navigate(true)}><span aria-hidden="true">⚙</span></button>
           </>}
       </div>
     </header>
@@ -104,17 +104,17 @@ export function Panel() {
         {plan.description && <p className="plan-description">{plan.description}</p>}
         <div className="progress-meta">
           <strong>{formatPercent.format(plan.progressPercent / 100)}</strong>
-          <span>{progress.completed} de {progress.total} {progress.total === 1 ? "actividad" : "actividades"}</span>
+          <span>{progress.completed} of {progress.total} {progress.total === 1 ? "activity" : "activities"}</span>
         </div>
-        <progress aria-label="Actividades completadas" value={plan.progressPercent} max={100} />
+        <progress aria-label="Completed activities" value={plan.progressPercent} max={100} />
         {preferences.summary && <ActivitySummary activities={roots} />}
         <ActivityList key={plan.planId} plan={plan} />
         <PlanMetadata plan={plan} readings={readings} preferences={preferences} />
       </section> : !problem && (result.status === "no_active"
-        ? <p className="empty" role="status">Esta conversación tiene planes, pero ninguno está activo.</p>
+        ? <p className="empty" role="status">This conversation has plans, but none is active.</p>
         : result.status === "unbound"
-        ? <p className="empty" role="status">No hay un plan asociado a este chat.</p>
-        : <p className="empty">El plan aparecerá cuando esté disponible.</p>)}
+        ? <p className="empty" role="status">No plan is associated with this chat.</p>
+        : <p className="empty">The plan will appear when it is available.</p>)}
     </div>
     {settingsOpen && <PanelSettings preferences={preferences} onPreferenceChange={updatePreference}
       onReset={resetPreferences} reference={reference} onReferenceChange={editReference}
@@ -123,5 +123,5 @@ export function Panel() {
   </main>;
 }
 
-/** Monta el único panel React en el nodo reservado por el documento del recurso. */
+/** Mounts the single React panel in the node reserved by the resource document. */
 createRoot(document.getElementById("root")!).render(<Panel />);

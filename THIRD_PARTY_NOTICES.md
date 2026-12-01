@@ -1,156 +1,156 @@
-# Avisos de dependencias de terceros
+# Third-Party Dependency Notices
 
-Este inventario se basa en `package-lock.json` (lockfile v3) y en los archivos de licencia/NOTICE presentes tras `npm ci` en Windows con Node.js 26.3.1 y npm 11.16.0. El repositorio fuente no incluye `node_modules`; listar una dependencia no significa que su código fuente o binario se redistribuya dentro de este checkout. Separa runtime de herramientas de desarrollo/prueba.
+This inventory is based on `package-lock.json` (lockfile v3) and license/NOTICE files present after `npm ci` on Windows with Node.js 26.3.1 and npm 11.16.0. The source repository does not include `node_modules`; listing a dependency does not mean its source code or binary is redistributed in this checkout. Runtime dependencies are distinguished from development and test tools.
 
-Los identificadores SPDX provienen del lockfile. Los textos proceden de los paquetes instalados o de las revisiones upstream identificadas en cada aviso. Las dependencias opcionales de otras plataformas aparecen en la tabla y no se descargaron en esta máquina.
+SPDX identifiers come from the lockfile. License texts come from installed packages or the upstream revisions identified in each notice. Optional dependencies for other platforms appear in the table but were not downloaded on this machine.
 
-## Inventario fijado
+## Locked Inventory
 
-| Ámbito | Paquete | Versión | Licencia SPDX | Instalado en la validación |
+| Scope | Package | Version | SPDX license | Installed during validation |
 | --- | --- | --- | --- | --- |
-| Desarrollo/pruebas | `@esbuild/aix-ppc64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/android-arm` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/android-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/android-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/darwin-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/darwin-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/freebsd-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/freebsd-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-arm` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-ia32` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-loong64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-mips64el` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-ppc64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-riscv64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-s390x` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/linux-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/netbsd-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/netbsd-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/openbsd-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/openbsd-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/openharmony-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/sunos-x64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/win32-arm64` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/win32-ia32` | 0.28.2 | MIT | No; opcional/otra plataforma |
-| Desarrollo/pruebas | `@esbuild/win32-x64` | 0.28.2 | MIT | Sí |
-| Desarrollo/pruebas | `@modelcontextprotocol/client` | 2.4.0 | Apache-2.0 | Sí |
-| Desarrollo/pruebas | `@types/node` | 24.19.4 | MIT | Sí |
-| Desarrollo/pruebas | `@types/react` | 19.3.3 | MIT | Sí |
-| Desarrollo/pruebas | `@types/react-dom` | 19.3.0 | MIT | Sí |
-| Desarrollo/pruebas | `csstype` | 3.2.4 | MIT | Sí |
-| Desarrollo/pruebas | `esbuild` | 0.28.2 | MIT | Sí |
-| Desarrollo/pruebas | `typescript` | 6.0.3 | Apache-2.0 | Sí |
-| Desarrollo/pruebas | `undici-types` | 7.24.6 | MIT | Sí |
-| Runtime | `@cfworker/json-schema` | 4.1.6 | MIT | Sí |
-| Runtime | `@hono/node-server` | 2.1.11 | MIT | Sí |
-| Runtime | `@modelcontextprotocol/core` | 2.4.0 | Apache-2.0 | Sí |
-| Runtime | `@modelcontextprotocol/ext-apps` | 1.7.5 | MIT | Sí |
-| Runtime | `@modelcontextprotocol/node` | 2.1.2 | Apache-2.0 | Sí |
-| Runtime | `@modelcontextprotocol/sdk` | 1.32.2 | MIT | Sí |
-| Runtime | `@modelcontextprotocol/server` | 2.4.0 | Apache-2.0 | Sí |
-| Runtime | `@openai/mcp-extensions` | 0.2.1 | Apache-2.0 | Sí |
-| Runtime | `@standard-schema/spec` | 1.1.0 | MIT | Sí |
-| Runtime | `accepts` | 2.0.0 | MIT | Sí |
-| Runtime | `ajv` | 8.20.0 | MIT | Sí |
-| Runtime | `ajv-formats` | 3.0.1 | MIT | Sí |
-| Runtime | `body-parser` | 2.4.0 | MIT | Sí |
-| Runtime | `bytes` | 3.1.2 | MIT | Sí |
-| Runtime | `call-bind-apply-helpers` | 1.0.2 | MIT | Sí |
-| Runtime | `call-bound` | 1.0.4 | MIT | Sí |
-| Runtime | `content-disposition` | 2.0.1 | MIT | Sí |
-| Runtime | `content-type` | 1.0.5 | MIT | Sí |
-| Runtime | `content-type` | 2.1.0 | MIT | Sí |
-| Runtime | `content-type` | 2.1.0 | MIT | Sí |
-| Runtime | `content-type` | 2.1.0 | MIT | Sí |
-| Runtime | `content-type` | 2.1.0 | MIT | Sí |
-| Runtime | `cookie` | 0.7.2 | MIT | Sí |
-| Runtime | `cookie-signature` | 1.2.2 | MIT | Sí |
-| Runtime | `cors` | 2.8.6 | MIT | Sí |
-| Runtime | `cross-spawn` | 7.1.0 | MIT | Sí |
-| Runtime | `debug` | 4.4.3 | MIT | Sí |
-| Runtime | `depd` | 2.0.0 | MIT | Sí |
-| Runtime | `dunder-proto` | 1.0.1 | MIT | Sí |
-| Runtime | `ee-first` | 1.1.1 | MIT | Sí |
-| Runtime | `encodeurl` | 2.0.3 | MIT | Sí |
-| Runtime | `es-define-property` | 1.0.1 | MIT | Sí |
-| Runtime | `es-errors` | 1.3.0 | MIT | Sí |
-| Runtime | `es-object-atoms` | 1.1.2 | MIT | Sí |
-| Runtime | `escape-html` | 1.0.3 | MIT | Sí |
-| Runtime | `etag` | 1.8.1 | MIT | Sí |
-| Runtime | `eventsource` | 3.0.7 | MIT | Sí |
-| Runtime | `eventsource-parser` | 3.1.1 | MIT | Sí |
-| Runtime | `express` | 5.3.0 | MIT | Sí |
-| Runtime | `express-rate-limit` | 8.7.5 | MIT | Sí |
-| Runtime | `fast-deep-equal` | 3.1.3 | MIT | Sí |
-| Runtime | `fast-uri` | 3.1.9 | BSD-3-Clause | Sí |
-| Runtime | `finalhandler` | 2.1.1 | MIT | Sí |
-| Runtime | `forwarded` | 0.2.0 | MIT | Sí |
-| Runtime | `fresh` | 2.0.0 | MIT | Sí |
-| Runtime | `function-bind` | 1.1.2 | MIT | Sí |
-| Runtime | `get-intrinsic` | 1.3.0 | MIT | Sí |
-| Runtime | `get-proto` | 1.0.1 | MIT | Sí |
-| Runtime | `gopd` | 1.2.0 | MIT | Sí |
-| Runtime | `has-symbols` | 1.1.0 | MIT | Sí |
-| Runtime | `hasown` | 2.0.4 | MIT | Sí |
-| Runtime | `hono` | 4.13.23 | MIT | Sí |
-| Runtime | `http-errors` | 2.0.1 | MIT | Sí |
-| Runtime | `iconv-lite` | 0.7.3 | MIT | Sí |
-| Runtime | `inherits` | 2.0.4 | ISC | Sí |
-| Runtime | `ip-address` | 10.7.6 | MIT | Sí |
-| Runtime | `ipaddr.js` | 1.9.1 | MIT | Sí |
-| Runtime | `is-promise` | 4.0.0 | MIT | Sí |
-| Runtime | `isexe` | 2.0.0 | ISC | Sí |
-| Runtime | `jose` | 6.2.18 | MIT | Sí |
-| Runtime | `json-schema-traverse` | 1.0.0 | MIT | Sí |
-| Runtime | `json-schema-typed` | 8.0.2 | BSD-2-Clause | Sí |
-| Runtime | `math-intrinsics` | 1.1.0 | MIT | Sí |
-| Runtime | `media-typer` | 1.1.1 | MIT | Sí |
-| Runtime | `merge-descriptors` | 2.0.0 | MIT | Sí |
-| Runtime | `mime-db` | 1.54.0 | MIT | Sí |
-| Runtime | `mime-types` | 3.0.2 | MIT | Sí |
-| Runtime | `ms` | 2.1.3 | MIT | Sí |
-| Runtime | `negotiator` | 1.1.0 | MIT | Sí |
-| Runtime | `object-assign` | 4.1.1 | MIT | Sí |
-| Runtime | `object-inspect` | 1.14.0 | MIT | Sí |
-| Runtime | `on-finished` | 2.4.2 | MIT | Sí |
-| Runtime | `once` | 1.4.0 | ISC | Sí |
-| Runtime | `parseurl` | 1.3.3 | MIT | Sí |
-| Runtime | `path-key` | 3.1.1 | MIT | Sí |
-| Runtime | `path-to-regexp` | 8.4.2 | MIT | Sí |
-| Runtime | `pkce-challenge` | 5.0.2 | MIT | Sí |
-| Runtime | `proxy-addr` | 2.0.8 | MIT | Sí |
-| Runtime | `qs` | 6.17.1 | BSD-3-Clause | Sí |
-| Runtime | `range-parser` | 1.3.0 | MIT | Sí |
-| Runtime | `raw-body` | 3.0.2 | MIT | Sí |
-| Runtime | `react` | 19.3.1 | MIT | Sí |
-| Runtime | `react-dom` | 19.3.1 | MIT | Sí |
-| Runtime | `require-from-string` | 2.0.2 | MIT | Sí |
-| Runtime | `router` | 2.3.0 | MIT | Sí |
-| Runtime | `safer-buffer` | 2.1.2 | MIT | Sí |
-| Runtime | `scheduler` | 0.28.0 | MIT | Sí |
-| Runtime | `send` | 1.2.1 | MIT | Sí |
-| Runtime | `serve-static` | 2.2.1 | MIT | Sí |
-| Runtime | `setprototypeof` | 1.2.0 | ISC | Sí |
-| Runtime | `shebang-command` | 2.0.0 | MIT | Sí |
-| Runtime | `shebang-regex` | 3.0.0 | MIT | Sí |
-| Runtime | `side-channel` | 1.1.1 | MIT | Sí |
-| Runtime | `side-channel-list` | 1.0.1 | MIT | Sí |
-| Runtime | `side-channel-map` | 1.0.1 | MIT | Sí |
-| Runtime | `side-channel-weakmap` | 1.0.2 | MIT | Sí |
-| Runtime | `statuses` | 2.0.2 | MIT | Sí |
-| Runtime | `toidentifier` | 1.0.1 | MIT | Sí |
-| Runtime | `type-is` | 2.1.0 | MIT | Sí |
-| Runtime | `unpipe` | 1.0.0 | MIT | Sí |
-| Runtime | `vary` | 1.1.2 | MIT | Sí |
-| Runtime | `which` | 2.0.2 | ISC | Sí |
-| Runtime | `wrappy` | 1.0.2 | ISC | Sí |
-| Runtime | `zod` | 4.6.6 | MIT | Sí |
-| Runtime | `zod-to-json-schema` | 3.25.2 | ISC | Sí |
+| Development/testing | `@esbuild/aix-ppc64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/android-arm` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/android-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/android-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/darwin-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/darwin-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/freebsd-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/freebsd-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-arm` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-ia32` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-loong64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-mips64el` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-ppc64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-riscv64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-s390x` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/linux-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/netbsd-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/netbsd-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/openbsd-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/openbsd-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/openharmony-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/sunos-x64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/win32-arm64` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/win32-ia32` | 0.28.2 | MIT | No; optional/other platform |
+| Development/testing | `@esbuild/win32-x64` | 0.28.2 | MIT | Yes |
+| Development/testing | `@modelcontextprotocol/client` | 2.4.0 | Apache-2.0 | Yes |
+| Development/testing | `@types/node` | 24.19.4 | MIT | Yes |
+| Development/testing | `@types/react` | 19.3.3 | MIT | Yes |
+| Development/testing | `@types/react-dom` | 19.3.0 | MIT | Yes |
+| Development/testing | `csstype` | 3.2.4 | MIT | Yes |
+| Development/testing | `esbuild` | 0.28.2 | MIT | Yes |
+| Development/testing | `typescript` | 6.0.3 | Apache-2.0 | Yes |
+| Development/testing | `undici-types` | 7.24.6 | MIT | Yes |
+| Runtime | `@cfworker/json-schema` | 4.1.6 | MIT | Yes |
+| Runtime | `@hono/node-server` | 2.1.11 | MIT | Yes |
+| Runtime | `@modelcontextprotocol/core` | 2.4.0 | Apache-2.0 | Yes |
+| Runtime | `@modelcontextprotocol/ext-apps` | 1.7.5 | MIT | Yes |
+| Runtime | `@modelcontextprotocol/node` | 2.1.2 | Apache-2.0 | Yes |
+| Runtime | `@modelcontextprotocol/sdk` | 1.32.2 | MIT | Yes |
+| Runtime | `@modelcontextprotocol/server` | 2.4.0 | Apache-2.0 | Yes |
+| Runtime | `@openai/mcp-extensions` | 0.2.1 | Apache-2.0 | Yes |
+| Runtime | `@standard-schema/spec` | 1.1.0 | MIT | Yes |
+| Runtime | `accepts` | 2.0.0 | MIT | Yes |
+| Runtime | `ajv` | 8.20.0 | MIT | Yes |
+| Runtime | `ajv-formats` | 3.0.1 | MIT | Yes |
+| Runtime | `body-parser` | 2.4.0 | MIT | Yes |
+| Runtime | `bytes` | 3.1.2 | MIT | Yes |
+| Runtime | `call-bind-apply-helpers` | 1.0.2 | MIT | Yes |
+| Runtime | `call-bound` | 1.0.4 | MIT | Yes |
+| Runtime | `content-disposition` | 2.0.1 | MIT | Yes |
+| Runtime | `content-type` | 1.0.5 | MIT | Yes |
+| Runtime | `content-type` | 2.1.0 | MIT | Yes |
+| Runtime | `content-type` | 2.1.0 | MIT | Yes |
+| Runtime | `content-type` | 2.1.0 | MIT | Yes |
+| Runtime | `content-type` | 2.1.0 | MIT | Yes |
+| Runtime | `cookie` | 0.7.2 | MIT | Yes |
+| Runtime | `cookie-signature` | 1.2.2 | MIT | Yes |
+| Runtime | `cors` | 2.8.6 | MIT | Yes |
+| Runtime | `cross-spawn` | 7.1.0 | MIT | Yes |
+| Runtime | `debug` | 4.4.3 | MIT | Yes |
+| Runtime | `depd` | 2.0.0 | MIT | Yes |
+| Runtime | `dunder-proto` | 1.0.1 | MIT | Yes |
+| Runtime | `ee-first` | 1.1.1 | MIT | Yes |
+| Runtime | `encodeurl` | 2.0.3 | MIT | Yes |
+| Runtime | `es-define-property` | 1.0.1 | MIT | Yes |
+| Runtime | `es-errors` | 1.3.0 | MIT | Yes |
+| Runtime | `es-object-atoms` | 1.1.2 | MIT | Yes |
+| Runtime | `escape-html` | 1.0.3 | MIT | Yes |
+| Runtime | `etag` | 1.8.1 | MIT | Yes |
+| Runtime | `eventsource` | 3.0.7 | MIT | Yes |
+| Runtime | `eventsource-parser` | 3.1.1 | MIT | Yes |
+| Runtime | `express` | 5.3.0 | MIT | Yes |
+| Runtime | `express-rate-limit` | 8.7.5 | MIT | Yes |
+| Runtime | `fast-deep-equal` | 3.1.3 | MIT | Yes |
+| Runtime | `fast-uri` | 3.1.9 | BSD-3-Clause | Yes |
+| Runtime | `finalhandler` | 2.1.1 | MIT | Yes |
+| Runtime | `forwarded` | 0.2.0 | MIT | Yes |
+| Runtime | `fresh` | 2.0.0 | MIT | Yes |
+| Runtime | `function-bind` | 1.1.2 | MIT | Yes |
+| Runtime | `get-intrinsic` | 1.3.0 | MIT | Yes |
+| Runtime | `get-proto` | 1.0.1 | MIT | Yes |
+| Runtime | `gopd` | 1.2.0 | MIT | Yes |
+| Runtime | `has-symbols` | 1.1.0 | MIT | Yes |
+| Runtime | `hasown` | 2.0.4 | MIT | Yes |
+| Runtime | `hono` | 4.13.23 | MIT | Yes |
+| Runtime | `http-errors` | 2.0.1 | MIT | Yes |
+| Runtime | `iconv-lite` | 0.7.3 | MIT | Yes |
+| Runtime | `inherits` | 2.0.4 | ISC | Yes |
+| Runtime | `ip-address` | 10.7.6 | MIT | Yes |
+| Runtime | `ipaddr.js` | 1.9.1 | MIT | Yes |
+| Runtime | `is-promise` | 4.0.0 | MIT | Yes |
+| Runtime | `isexe` | 2.0.0 | ISC | Yes |
+| Runtime | `jose` | 6.2.18 | MIT | Yes |
+| Runtime | `json-schema-traverse` | 1.0.0 | MIT | Yes |
+| Runtime | `json-schema-typed` | 8.0.2 | BSD-2-Clause | Yes |
+| Runtime | `math-intrinsics` | 1.1.0 | MIT | Yes |
+| Runtime | `media-typer` | 1.1.1 | MIT | Yes |
+| Runtime | `merge-descriptors` | 2.0.0 | MIT | Yes |
+| Runtime | `mime-db` | 1.54.0 | MIT | Yes |
+| Runtime | `mime-types` | 3.0.2 | MIT | Yes |
+| Runtime | `ms` | 2.1.3 | MIT | Yes |
+| Runtime | `negotiator` | 1.1.0 | MIT | Yes |
+| Runtime | `object-assign` | 4.1.1 | MIT | Yes |
+| Runtime | `object-inspect` | 1.14.0 | MIT | Yes |
+| Runtime | `on-finished` | 2.4.2 | MIT | Yes |
+| Runtime | `once` | 1.4.0 | ISC | Yes |
+| Runtime | `parseurl` | 1.3.3 | MIT | Yes |
+| Runtime | `path-key` | 3.1.1 | MIT | Yes |
+| Runtime | `path-to-regexp` | 8.4.2 | MIT | Yes |
+| Runtime | `pkce-challenge` | 5.0.2 | MIT | Yes |
+| Runtime | `proxy-addr` | 2.0.8 | MIT | Yes |
+| Runtime | `qs` | 6.17.1 | BSD-3-Clause | Yes |
+| Runtime | `range-parser` | 1.3.0 | MIT | Yes |
+| Runtime | `raw-body` | 3.0.2 | MIT | Yes |
+| Runtime | `react` | 19.3.1 | MIT | Yes |
+| Runtime | `react-dom` | 19.3.1 | MIT | Yes |
+| Runtime | `require-from-string` | 2.0.2 | MIT | Yes |
+| Runtime | `router` | 2.3.0 | MIT | Yes |
+| Runtime | `safer-buffer` | 2.1.2 | MIT | Yes |
+| Runtime | `scheduler` | 0.28.0 | MIT | Yes |
+| Runtime | `send` | 1.2.1 | MIT | Yes |
+| Runtime | `serve-static` | 2.2.1 | MIT | Yes |
+| Runtime | `setprototypeof` | 1.2.0 | ISC | Yes |
+| Runtime | `shebang-command` | 2.0.0 | MIT | Yes |
+| Runtime | `shebang-regex` | 3.0.0 | MIT | Yes |
+| Runtime | `side-channel` | 1.1.1 | MIT | Yes |
+| Runtime | `side-channel-list` | 1.0.1 | MIT | Yes |
+| Runtime | `side-channel-map` | 1.0.1 | MIT | Yes |
+| Runtime | `side-channel-weakmap` | 1.0.2 | MIT | Yes |
+| Runtime | `statuses` | 2.0.2 | MIT | Yes |
+| Runtime | `toidentifier` | 1.0.1 | MIT | Yes |
+| Runtime | `type-is` | 2.1.0 | MIT | Yes |
+| Runtime | `unpipe` | 1.0.0 | MIT | Yes |
+| Runtime | `vary` | 1.1.2 | MIT | Yes |
+| Runtime | `which` | 2.0.2 | ISC | Yes |
+| Runtime | `wrappy` | 1.0.2 | ISC | Yes |
+| Runtime | `zod` | 4.6.6 | MIT | Yes |
+| Runtime | `zod-to-json-schema` | 3.25.2 | ISC | Yes |
 
-## Licencias y avisos de paquetes instalados
+## Licenses and Notices from Installed Packages
 
-<details><summary>Desarrollo/pruebas · @modelcontextprotocol/client@2.4.0 · LICENSE · Apache-2.0</summary>
+<details><summary>Development/testing · @modelcontextprotocol/client@2.4.0 · LICENSE · Apache-2.0</summary>
 
 ````text
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
@@ -373,7 +373,7 @@ the full license text.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · @types/node@24.19.4 · LICENSE · MIT</summary>
+<details><summary>Development/testing · @types/node@24.19.4 · LICENSE · MIT</summary>
 
 ````text
     MIT License
@@ -401,7 +401,7 @@ the full license text.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · @types/react@19.3.3 · LICENSE · MIT</summary>
+<details><summary>Development/testing · @types/react@19.3.3 · LICENSE · MIT</summary>
 
 ````text
     MIT License
@@ -429,7 +429,7 @@ the full license text.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · @types/react-dom@19.3.0 · LICENSE · MIT</summary>
+<details><summary>Development/testing · @types/react-dom@19.3.0 · LICENSE · MIT</summary>
 
 ````text
     MIT License
@@ -457,7 +457,7 @@ the full license text.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · csstype@3.2.4 · LICENSE · MIT</summary>
+<details><summary>Development/testing · csstype@3.2.4 · LICENSE · MIT</summary>
 
 ````text
 Copyright (c) 2017-2018 Fredrik Nicol
@@ -483,7 +483,7 @@ SOFTWARE.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · esbuild@0.28.2 · LICENSE.md · MIT</summary>
+<details><summary>Development/testing · esbuild@0.28.2 · LICENSE.md · MIT</summary>
 
 ````text
 MIT License
@@ -511,7 +511,7 @@ SOFTWARE.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · typescript@6.0.3 · LICENSE.txt · Apache-2.0</summary>
+<details><summary>Development/testing · typescript@6.0.3 · LICENSE.txt · Apache-2.0</summary>
 
 ````text
 Apache License
@@ -573,7 +573,7 @@ END OF TERMS AND CONDITIONS
 
 </details>
 
-<details><summary>Desarrollo/pruebas · undici-types@7.24.6 · LICENSE · MIT</summary>
+<details><summary>Development/testing · undici-types@7.24.6 · LICENSE · MIT</summary>
 
 ````text
 MIT License
@@ -2251,7 +2251,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 <details><summary>Runtime · cross-spawn@7.1.0 · LICENSE · MIT</summary>
 
-Texto del tarball fijado en el lockfile.
+Text from the tarball version pinned in the lockfile.
 
 ````text
 The MIT License (MIT)
@@ -4491,11 +4491,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 </details>
 
-## Textos recuperados de las revisiones upstream
+## Texts Retrieved from Upstream Revisions
 
 <details><summary>Runtime · @cfworker/json-schema@4.1.6 · LICENSE.md · MIT</summary>
 
-Licencia raíz de la revisión que npm identifica como `gitHead` de 4.1.6. [Texto upstream](https://github.com/cfworker/cfworker/blob/1a0aa37471850c28a4673e12e871e010ea6c26e0/LICENSE.md) · [Manifiesto del paquete](https://github.com/cfworker/cfworker/blob/1a0aa37471850c28a4673e12e871e010ea6c26e0/packages/json-schema/package.json).
+Root license from the revision npm identifies as the `gitHead` for 4.1.6. [Upstream text](https://github.com/cfworker/cfworker/blob/1a0aa37471850c28a4673e12e871e010ea6c26e0/LICENSE.md) · [Package manifest](https://github.com/cfworker/cfworker/blob/1a0aa37471850c28a4673e12e871e010ea6c26e0/packages/json-schema/package.json).
 
 ````text
 MIT License
@@ -4523,9 +4523,9 @@ SOFTWARE.
 
 </details>
 
-<details><summary>Desarrollo/pruebas · @esbuild/win32-x64@0.28.2 · LICENSE.md · MIT</summary>
+<details><summary>Development/testing · @esbuild/win32-x64@0.28.2 · LICENSE.md · MIT</summary>
 
-Licencia raíz de la revisión que npm identifica como `gitHead` de 0.28.2. [Texto upstream](https://github.com/evanw/esbuild/blob/609683d892977362a0f99026cb74b96263d728a9/LICENSE.md) · [Manifiesto del binario](https://github.com/evanw/esbuild/blob/609683d892977362a0f99026cb74b96263d728a9/npm/@esbuild/win32-x64/package.json).
+Root license from the revision npm identifies as the `gitHead` for 0.28.2. [Upstream text](https://github.com/evanw/esbuild/blob/609683d892977362a0f99026cb74b96263d728a9/LICENSE.md) · [Binary manifest](https://github.com/evanw/esbuild/blob/609683d892977362a0f99026cb74b96263d728a9/npm/@esbuild/win32-x64/package.json).
 
 ````text
 MIT License
@@ -4553,6 +4553,6 @@ SOFTWARE.
 
 </details>
 
-Las 25 dependencias opcionales de otras plataformas requieren comprobación si se prepara una distribución que las incluya.
+The 25 optional dependencies for other platforms require verification if preparing a distribution that includes them.
 
-Este inventario no concede ni documenta derechos de marca o de los recursos gráficos de Plan Tracker.
+This inventory does not grant or document trademark rights or rights to Plan Tracker graphics.

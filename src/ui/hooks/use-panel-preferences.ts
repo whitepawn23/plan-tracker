@@ -1,39 +1,39 @@
-/** Mantiene preferencias visuales locales y las sincroniza con el estado privado del host. */
+/** Maintains local visual preferences and synchronizes them with private host state. */
 import { useEffect, useRef, useState } from "react";
 
-/** Claves permitidas para preferencias persistibles del panel. */
+/** Allowed keys for persisted panel preferences. */
 export const preferenceOptions = [
-  { key: "summary", label: "Mostrar resumen de actividades", defaultValue: true },
-  { key: "connection", label: "Mostrar estado de conexión", defaultValue: true },
-  { key: "lastChange", label: "Mostrar último cambio del plan", defaultValue: true },
-  { key: "revisionNumber", label: "Mostrar número de revisión del plan", defaultValue: false, advanced: true },
-  { key: "identifier", label: "Mostrar identificador técnico del plan", defaultValue: false, advanced: true },
-  { key: "measurements", label: "Mostrar mediciones de revisiones", defaultValue: false, advanced: true },
+  { key: "summary", label: "Show activity summary", defaultValue: true },
+  { key: "connection", label: "Show connection status", defaultValue: true },
+  { key: "lastChange", label: "Show last plan update", defaultValue: true },
+  { key: "revisionNumber", label: "Show plan revision number", defaultValue: false, advanced: true },
+  { key: "identifier", label: "Show technical plan ID", defaultValue: false, advanced: true },
+  { key: "measurements", label: "Show revision timing", defaultValue: false, advanced: true },
 ] as const;
 
-/** Nombre de una preferencia definida por las opciones del panel. */
+/** Preference name derived from panel options. */
 export type Preference = typeof preferenceOptions[number]["key"];
 
-/** Valores booleanos completos que el panel guarda en el estado privado del widget. */
+/** Complete boolean values stored by the panel in private widget state. */
 export type Preferences = Record<Preference, boolean>;
 
-/** Opciones del host necesarias para guardar las preferencias privadas. */
+/** Host capabilities needed to save private preferences. */
 interface PreferenceHost {
   widgetState?: { privateContent?: { planTrackerPreferences?: unknown } };
   setWidgetState?: (state: { privateContent: { planTrackerPreferences: Preferences } }) => void;
 }
 
-/** Proyección del puente del host; su ausencia es una condición admitida. */
+/** Host bridge projection; its absence is supported. */
 interface PreferenceWindow extends Window {
   openai?: PreferenceHost;
 }
 
-/** Devuelve el puente disponible sin asumir que el host lo implemente. */
+/** Returns the available bridge without assuming that the host implements it. */
 function widgetBridge(): PreferenceHost | undefined {
   return (window as PreferenceWindow).openai;
 }
 
-/** Valida las preferencias guardadas y completa valores ausentes con los defaults actuales. */
+/** Validates saved preferences and fills missing values with current defaults. */
 export function displayPreferences(saved?: unknown): Preferences {
   const values = saved && typeof saved === "object" ? saved as Record<string, unknown> : {};
   return Object.fromEntries(preferenceOptions.map(({ key, defaultValue }) => {
@@ -42,7 +42,7 @@ export function displayPreferences(saved?: unknown): Preferences {
   })) as Preferences;
 }
 
-/** Lee preferencias del estado privado y usa defaults si el puente no está disponible. */
+/** Reads preferences from private state and uses defaults when the bridge is unavailable. */
 function restorePreferences(): Preferences {
   try {
     return displayPreferences(widgetBridge()?.widgetState?.privateContent?.planTrackerPreferences);
@@ -51,36 +51,36 @@ function restorePreferences(): Preferences {
   }
 }
 
-/** Preferencias y comandos de edición controlados por el panel de configuración. */
+/** Preferences and edit commands controlled by the settings panel. */
 export interface PanelPreferences {
-  /** Valores actuales, incluso cuando el host no conserva estado entre montajes. */
+  /** Current values, even when the host does not retain state between mounts. */
   preferences: Preferences;
-  /** Actualiza una opción y solicita su persistencia privada al host. */
+  /** Updates an option and requests private persistence from the host. */
   updatePreference: (key: Preference, value: boolean) => void;
-  /** Restablece y persiste los valores predeterminados. */
+  /** Resets and persists default values. */
   resetPreferences: () => void;
 }
 
-/** Carga preferencias al estar listo el puente y evita sobrescribir una edición del usuario. */
+/** Loads preferences when the bridge is ready without overwriting a user edit. */
 export function usePanelPreferences(ready: boolean): PanelPreferences {
   const [preferences, setPreferences] = useState(restorePreferences);
   const preferencesEdited = useRef(false);
 
-  /** Relee el estado privado cuando la sesión está lista, salvo edición local previa. */
+  /** Rereads private state when the session is ready unless a local edit already occurred. */
   useEffect(() => {
     if (ready && !preferencesEdited.current) setPreferences(restorePreferences());
   }, [ready]);
 
-  /** Persiste el snapshot completo; el montaje sigue funcionando si el host falla. */
+  /** Persists the complete snapshot; mounting still works if the host fails. */
   function save(next: Preferences) {
     try {
       widgetBridge()?.setWidgetState?.({ privateContent: { planTrackerPreferences: next } });
     } catch {
-      // La sesión actual conserva el estado aunque el host no pueda persistirlo.
+      // Keep the current session state even when the host cannot persist it.
     }
   }
 
-  /** Cambia una sola clave con el valor vigente y guarda la nueva configuración completa. */
+  /** Changes one key using the current value and saves the complete configuration. */
   function updatePreference(key: Preference, value: boolean) {
     preferencesEdited.current = true;
     const next = { ...preferences, [key]: value };
@@ -88,7 +88,7 @@ export function usePanelPreferences(ready: boolean): PanelPreferences {
     save(next);
   }
 
-  /** Restaura los defaults declarados por el módulo y los conserva en el host. */
+  /** Restores the defaults declared by this module and saves them in the host. */
   function resetPreferences() {
     preferencesEdited.current = true;
     const defaults = displayPreferences();

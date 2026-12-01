@@ -1,6 +1,6 @@
 /**
- * Posee los listeners loopback, adaptadores MCP, SQLite y cancelación del
- * proceso. El arranque parcial siempre pasa por el mismo cierre ordenado.
+ * Owns loopback listeners, MCP adapters, SQLite, and process cancellation.
+ * Partial startup always uses the same orderly shutdown path.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { once } from "node:events";
@@ -15,59 +15,59 @@ import { hasOpenAiMcpClientIdentity, type OpenAiMcpClientIssuer } from "./work-c
 import { createWriteRetry } from "./write-retry.js";
 
 /**
- * Límite operativo de transporte: cubre la creación máxima (2.840.306 bytes)
- * más 16 KiB de envoltura MCP y metadatos, redondeados al siguiente KiB.
+ * Operational transport limit: covers maximum creation input (2,840,306 bytes)
+ * plus 16 KiB of MCP framing and metadata, rounded up to the next KiB.
  */
 export const maxRequestBodySize = 2_790 * 1024;
 
-/** Dirección IPv4 local exigida por ambos listeners. */
+/** Local IPv4 address required by both listeners. */
 const loopbackAddress = "127.0.0.1";
-/** Rutas MCP distintas que separan las entradas Work y Codex. */
+/** Distinct MCP paths that separate the Work and Codex endpoints. */
 const workMcpPath = "/mcp";
 const codexMcpPath = "/codex/mcp";
-/** Rango permitido para puertos TCP configurables, incluyendo 0 para pruebas. */
+/** Allowed range for configurable TCP ports, including 0 for tests. */
 const minimumPort = 0;
 const maximumPort = 65_535;
-/** Tiempo operativo antes de terminar conexiones HTTP incompletas durante cierre. */
+/** Operational timeout before ending incomplete HTTP connections during shutdown. */
 const shutdownGraceMs = 2_000;
-/** Puerto operativo predeterminado para la entrada Work. */
+/** Default operational port for the Work endpoint. */
 export const defaultWorkPort = 8787;
-/** Puerto operativo predeterminado para la entrada piloto Codex. */
+/** Default operational port for the Codex pilot endpoint. */
 export const defaultCodexPort = 18787;
 
-/** Reduce errores de arranque desconocidos a texto seguro sin reemplazar su causa. */
+/** Reduces unknown startup errors to safe text without replacing their cause. */
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Unknown listener error.";
 }
 
-/** Configuración inyectable del transporte; puerto 0 permite pruebas efímeras. */
+/** Injectable transport configuration; port 0 enables ephemeral-port tests. */
 interface HttpOptions {
-  /** Archivo SQLite; `:memory:` mantiene almacenamiento desechable por defecto. */
+  /** SQLite file; `:memory:` provides disposable storage by default. */
   dbPath?: string;
-  /** Puerto de Work; acepta cero para pruebas con asignación del sistema. */
+  /** Work port; accepts zero for system-assigned test ports. */
   workPort?: number;
-  /** Habilita Codex cuando se define; cero permite pruebas aisladas. */
+  /** Enables Codex when set; zero allows isolated tests. */
   codexPort?: number;
-  /** Exige identidad mTLS entregada por Nginx exclusivamente en Work. */
+  /** Requires the mTLS identity supplied by Nginx for Work only. */
   workClientCertificateProxy?: boolean;
-  /** CA intermedia OpenAI validada al arrancar cuando el modo proxy está activo. */
+  /** OpenAI intermediate CA validated at startup when proxy mode is enabled. */
   workClientCertificateIssuer?: OpenAiMcpClientIssuer;
-  /** Receptor opcional de diagnósticos sanitizados. */
+  /** Optional receiver for sanitized diagnostics. */
   log?: (line: string) => void;
 }
 
 /**
- * Valida puertos, prepara recursos y enlaza las entradas autorizadas.
- * @param panelHtml Recurso estático del panel servido por la herramienta MCP.
- * @param options Rutas, puertos y receptor de diagnósticos opcionales.
- * @returns Direcciones efectivas y cierre idempotente del conjunto de recursos.
- * @throws Si falla el arranque o la limpieza; un fallo de limpieza se agrega a la causa inicial.
+ * Validates ports, prepares resources, and binds authorized endpoints.
+ * @param panelHtml Static panel resource served by the MCP tool.
+ * @param options Optional paths, ports, and diagnostics receiver.
+ * @returns Effective addresses and idempotent closure of the resource set.
+ * @throws If startup or cleanup fails; a cleanup failure is added to the initial cause.
  */
 export async function startHttpServer(panelHtml: string, {
   dbPath = ":memory:", workPort = defaultWorkPort, codexPort, workClientCertificateProxy = false,
   workClientCertificateIssuer, log,
 }: HttpOptions = {}) {
-  // El cero queda disponible para que las pruebas reciban puertos asignados por el sistema.
+  // Zero is available so tests can receive system-assigned ports.
   for (const [entry, port] of [["Work", workPort], ["Codex", codexPort]] as const) {
     if (port !== undefined && (!Number.isInteger(port) || port < minimumPort || port > maximumPort)) {
       throw new Error(`Invalid ${entry} port: ${port}.`);
@@ -87,7 +87,7 @@ export async function startHttpServer(panelHtml: string, {
   const persistence = new SqlitePlanPersistence(dbPath, (failure) => {
     if (!ready) return;
     ready = false;
-    // El handler fallido debe informar su error antes de cerrar los streams MCP.
+    // A failed handler must report its error before MCP streams are closed.
     setImmediate(() => {
       void close().catch((error: unknown) => console.error(error));
       log?.(JSON.stringify({
@@ -106,7 +106,7 @@ export async function startHttpServer(panelHtml: string, {
   const requestSignal = new AsyncLocalStorage<AbortSignal>();
   const retryWrite = createWriteRetry(shutdown.signal, () => requestSignal.getStore());
 
-  /** Construye un listener y un handler MCP; el servidor conserva ambos hasta cerrar. */
+  /** Builds a listener and MCP handler; the server owns both until shutdown. */
   function listener(entry: McpEntry, path: string) {
     const handler = createMcpHandler(createProbe(panelHtml, store, persistence.contextKey, retryWrite, log, entry));
     const handleRequest = toNodeHandler(handler, {
@@ -139,14 +139,14 @@ export async function startHttpServer(panelHtml: string, {
   const codex = codexPort === undefined ? undefined : listener("codex", codexMcpPath);
   const listeners = codex ? [work, codex] : [work];
   let closing: Promise<void> | undefined;
-  /** Inicia una sola secuencia de cierre y cancela primero las operaciones pendientes. */
+  /** Starts one shutdown sequence and cancels pending operations first. */
   function close() {
     ready = false;
     shutdown.abort();
     return closing ??= (async () => {
       const sockets = listeners.filter(({ server }) => server.listening).map(({ server }) =>
         new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
-      // Cerrar handlers termina streams del SDK; el plazo acota solicitudes HTTP incompletas.
+      // Closing handlers ends SDK streams; the deadline bounds incomplete HTTP requests.
       const deadline = setTimeout(() => {
         for (const { server } of listeners) server.closeAllConnections();
       }, shutdownGraceMs);
@@ -161,7 +161,7 @@ export async function startHttpServer(panelHtml: string, {
     })();
   }
 
-  /** Enlaza un listener y devuelve el puerto asignado por el sistema. */
+  /** Binds a listener and returns its system-assigned port. */
   async function bind(server: Server, port: number, name: string) {
     try {
       server.listen(port, loopbackAddress);

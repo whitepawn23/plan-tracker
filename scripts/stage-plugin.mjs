@@ -1,6 +1,6 @@
 /**
- * Prepara en un destino nuevo el paquete privado del plugin desde los recursos
- * del repo y, opcionalmente, contrasta su identidad con una base privada local.
+ * Stages the private plugin package from repository assets in a new destination
+ * and optionally checks its identity against a local private database.
  */
 import { cp, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -15,7 +15,7 @@ if (pluginName && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pluginName)) {
 }
 
 const source = fileURLToPath(new URL("../plugin/", import.meta.url));
-/** Rechaza destinos ya existentes sin alterar archivos, directorios o enlaces. */
+/** Rejects existing destinations without changing files, directories, or links. */
 try {
   await lstat(destination);
   throw new Error(`Staging destination already exists: ${destination}`);

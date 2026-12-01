@@ -1,77 +1,77 @@
-# Arquitectura de Plan Tracker
+# Plan Tracker Architecture
 
-Plan Tracker es el nombre comercial del producto. `agent-plan-tracker`, el URI MCP Apps y los nombres de las herramientas son identificadores técnicos estables.
+Plan Tracker is the product's commercial name. `agent-plan-tracker`, the MCP Apps URI, and tool names are stable technical identifiers.
 
-El producto mantiene el dominio y la persistencia compartidos entre hosts. El servidor es la autoridad sobre el estado y el progreso. El panel consume las lecturas y la selección de su vista es independiente de la activación de un plan.
+The product shares its domain and persistence across hosts. The server is authoritative for state and progress. The panel consumes reads, and selecting a plan in the panel is independent of activating a plan.
 
-## Arquitectura
+## Architecture
 
-Un proceso Node.js sirve MCP Streamable HTTP mediante dos listeners IPv4 en loopback. Ambos comparten el dominio, SQLite y el recurso MCP Apps del panel. Cada entrada tiene su propia ruta y resuelve su contexto por separado.
+A Node.js process serves MCP Streamable HTTP through two IPv4 loopback listeners. Both share the domain, SQLite, and the MCP Apps panel resource. Each entry has its own route and resolves its context independently.
 
-| Entrada | Dirección predeterminada | Contexto |
+| Entry | Default address | Context |
 | --- | --- | --- |
-| ChatGPT Work | `http://127.0.0.1:8787/mcp` | HMAC-SHA256 del metadato `openai/session`. |
-| Codex | `http://127.0.0.1:18787/codex/mcp` | HMAC-SHA256 de `codex:v1` seguido de un byte NUL y `_meta.threadId`. La clave derivada lleva el prefijo `codex:v1:`. La entrada se habilita explícitamente. |
+| ChatGPT Work | `http://127.0.0.1:8787/mcp` | HMAC-SHA256 of the `openai/session` metadata. |
+| Codex | `http://127.0.0.1:18787/codex/mcp` | HMAC-SHA256 of `codex:v1`, a NUL byte, and `_meta.threadId`. The derived key has the `codex:v1:` prefix. This entry is explicitly enabled. |
 
-[Transporte](src/server/http.ts) · [Resolución de contexto](src/server/context.ts) · [Dominio](src/domain/plan-store.ts) · [Persistencia](src/storage/sqlite.ts) · [Panel](src/ui/panel.tsx)
+[Transport](src/server/http.ts) · [Context resolution](src/server/context.ts) · [Domain](src/domain/plan-store.ts) · [Persistence](src/storage/sqlite.ts) · [Panel](src/ui/panel.tsx)
 
-## Integración por consumidor
+## Consumer Integration
 
-- **ChatGPT Work:** utiliza la entrada Work y los metadatos `openai/session` para derivar un contexto. En desarrollo local, un túnel compatible puede conectar el host remoto con el listener de loopback. Este repositorio no define ni ofrece una URL MCP pública.
-- **Codex:** utiliza la entrada Codex y `_meta.threadId` para derivar el contexto del hilo. La conexión local se configura en Codex y la entrada se habilita explícitamente.
+- **ChatGPT Work:** uses the Work entry and `openai/session` metadata to derive a context. During local development, a compatible tunnel can connect the remote host to the loopback listener. This repository does not define or provide a public MCP URL.
+- **Codex:** uses the Codex entry and `_meta.threadId` to derive a thread context. Configure the local connection in Codex and explicitly enable the entry.
 
-Los metadatos de sesión e hilo aíslan el estado; no identifican ni autorizan a la persona que usa el host. El servidor no implementa autenticación de usuario ni autorización por herramienta. La distribución del código, del plugin y de la skill no implica que exista un servicio MCP público ni que el runtime pueda exponerse a Internet de forma segura.
+Session and thread metadata isolate state; they do not identify or authorize the person using the host. The server does not implement user authentication or per-tool authorization. Distributing the code, plugin, or skill does not mean a public MCP service exists or that the runtime can safely be exposed to the Internet.
 
-## Contratos MCP
+## MCP Contracts
 
-| Herramienta | Función |
+| Tool | Purpose |
 | --- | --- |
-| `plan_get` | Lee el plan activo o el indicado por UUID. El panel puede enviar su revisión conocida y pedir el catálogo de navegación. |
-| `plan_list` | Enumera los planes del contexto con paginación. |
-| `plan_create` | Crea y selecciona un plan con hasta 20 actividades principales iniciales y hasta 20 subactividades por padre. |
-| `plan_activate` | Selecciona un plan previo del mismo contexto. Usa la revisión de selección y un identificador de operación. |
-| `plan_update` | Aplica un lote ordenado de hasta 20 cambios al plan activo. Usa `expectedRevision` y `operationId`. Al omitir `planId`, usa también `expectedSelectionRevision`. |
-| `plan_history` | Lee las revisiones confirmadas con paginación. Usa un UUID explícito para mantener el mismo destino si cambia la selección. |
-| `plan_panel` | Abre el panel asociado al plan. Elegir otro plan en el selector cambia la vista. La activación requiere `plan_activate`. |
+| `plan_get` | Reads the active plan or the plan specified by UUID. The panel can send its known revision and request the navigation catalog. |
+| `plan_list` | Lists plans in the context with pagination. |
+| `plan_create` | Creates and selects a plan with up to 20 initial root activities and up to 20 subactivities per parent. |
+| `plan_activate` | Selects an earlier plan from the same context. Uses the selection revision and an operation ID. |
+| `plan_update` | Applies an ordered batch of up to 20 changes to the active plan. Uses `expectedRevision` and `operationId`. If `planId` is omitted, it also uses `expectedSelectionRevision`. |
+| `plan_history` | Reads confirmed revisions with pagination. Use an explicit UUID to keep the same target if selection changes. |
+| `plan_panel` | Opens the plan's panel. Selecting a different plan changes the view; activation requires `plan_activate`. |
 
-La revisión de contenido y la de selección avanzan de forma independiente. Una actividad en ejecución impide cambiar de plan. Si queda trabajo sin terminar, el cambio requiere `replaceUnfinished: true` tras una decisión explícita. Activar el plan ya activo conserva las revisiones.
+Content and selection revisions advance independently. An in-progress activity prevents switching plans. If work remains unfinished, switching requires `replaceUnfinished: true` after an explicit decision. Activating the already-active plan does not create revisions.
 
-Las actividades tienen seis estados. Un plan admite como máximo una unidad ejecutable en curso. Los estados bloqueado y aplazado requieren motivo. Las actividades terminales se reabren explícitamente cuando procede. Solo una raíz que nunca dejó el estado pendiente puede recibir su primera subactividad. Las relaciones se conservan y el reordenamiento abarca todos los miembros del grupo correspondiente.
+Activities have six statuses. A plan allows at most one executable unit in progress. Blocked and deferred statuses require a reason. Terminal activities can be explicitly reopened when appropriate. Only a root that has never left pending can receive its first subactivity. Relationships are preserved, and reordering covers every member of the corresponding group.
 
-El servidor deriva el estado y progreso de las actividades con hijos. `set_status` y `reopen_activity` sobre esas actividades devuelven `derived_status`. El progreso general cuenta las actividades principales completadas. El progreso de un padre cuenta sus subactividades completadas. Ambos excluyen las canceladas del total y devuelven 0 % si no hay elementos computables. [Esquemas](src/domain/contracts.ts) · [Jerarquía y progreso](src/domain/activity-hierarchy.ts)
+The server derives status and progress for activities with children. `set_status` and `reopen_activity` on those activities return `derived_status`. Overall progress counts completed root activities. A parent's progress counts its completed subactivities. Both exclude cancelled items from the total and return 0% when no items can be counted. [Schemas](src/domain/contracts.ts) · [Hierarchy and progress](src/domain/activity-hierarchy.ts)
 
-El catálogo del panel consulta únicamente los campos de navegación. El listado aplica el cursor y el límite en SQLite con el orden activo primero, fecha de creación descendente y UUID descendente. La revisión de selección invalida cursores después de un cambio de selección. El servidor comprueba acceso y revisión antes de materializar un snapshot cuando la revisión coincide. El seguimiento automático del plan activo requiere distinguir el UUID además de su revisión. Dos planes diferentes pueden compartir número de revisión.
+The panel catalog queries only navigation fields. SQLite applies the cursor and limit using active-first, creation-date-descending, then UUID-descending order. The selection revision invalidates cursors after selection changes. The server checks access and revision before materializing a snapshot when the revision matches. Automatically following the active plan requires comparing its UUID as well as its revision. Different plans can have the same revision number.
 
-El panel consume el recurso `ui://agent-plan-tracker/v4/panel.html` y valida los datos con los esquemas compartidos. El sondeo se suspende al ocultar o cerrar el panel. Las preferencias usan el estado privado del widget si el host lo admite, con memoria como alternativa. Su conservación entre conversaciones depende del host y no forma parte de SQLite.
+The panel consumes `ui://agent-plan-tracker/v4/panel.html` and validates data with shared schemas. Polling pauses when the panel is hidden or closed. Preferences use private widget state when the host supports it, with in-memory state as a fallback. Retention across conversations depends on the host and is not part of SQLite.
 
-## Persistencia
+## Persistence
 
-SQLite conserva la clave HMAC, las asociaciones, las selecciones y las revisiones con su operación y snapshot. El esquema vigente es **2**. La migración desde v1 conserva los planes y revisiones, con selección inicial 0 en los contextos asociados. El índice único parcial protege el plan activo por contexto.
+SQLite stores the HMAC key, associations, selections, and revisions together with their operations and snapshots. The current schema is **2**. Migration from v1 preserves plans and revisions and initializes selection to 0 in associated contexts. A partial unique index protects the active plan per context.
 
-`BEGIN IMMEDIATE` protege las escrituras. Los lotes se aplican de forma atómica. Una operación rechazada o un reintento idempotente no agrega una revisión de contenido. Reutiliza `operationId` solo para repetir exactamente la misma solicitud. Ante conflicto, contención `storage_busy` o resultado incierto, relee y reconcilia antes de reintentar. Ante `derived_status`, retira del lote los cambios de estado de padres y reenvía los cambios válidos con otro identificador.
+`BEGIN IMMEDIATE` protects writes. Batches are applied atomically. A rejected operation or idempotent retry does not add a content revision. Reuse `operationId` only to retry the exact same request. After a conflict, `storage_busy`, or uncertain result, reread and reconcile before retrying. On `derived_status`, remove parent status changes from the batch and resend valid changes with a new operation ID.
 
-Durante el servicio, el `busy_timeout` de SQLite es de 10 ms por espera de bloqueo. Ante contención de escritura, el servidor puede reintentar la operación completa fuera de la transacción con pausas de 25, 50 y luego hasta 100 ms. El presupuesto para iniciar reintentos es de 5 s con hasta 32 operaciones en espera entre ambas entradas. La duración HTTP puede sumar el último intento y la entrega de la respuesta. Si SQLite abrió una transacción, solo vuelve a intentarse después de confirmar el rollback. Se conserva el identificador de operación. Al agotar el presupuesto o alcanzar el límite de espera se devuelve `storage_busy`. El cierre HTTP o del servicio cancela los reintentos pendientes. Una cancelación que el cliente maneje solo localmente, sin cerrar la solicitud de transporte, no cancela la escritura en el servidor.
+During normal service, SQLite's `busy_timeout` waits 10 ms for a lock. On write contention, the server can retry the complete operation outside the transaction, with 25 ms, 50 ms, and then up to 100 ms between attempts. The retry-start budget is 5 seconds with up to 32 waiting operations across both entries. HTTP duration can also include the final attempt and response delivery. If SQLite opened a transaction, retry only after rollback succeeds. Keep the operation ID. When the budget or queue limit is exhausted, return `storage_busy`. HTTP or service shutdown cancels pending retries. A client-side cancellation that does not close the transport request does not cancel the server write.
 
-Si falla `ROLLBACK` y SQLite sigue dentro de la transacción, el adaptador invalida la conexión compartida de inmediato, incluso para historial y catálogo. Ambas entradas dejan de admitir solicitudes y el servidor usa el cierre ordenado para cancelar reintentos y liberar transportes, listeners y SQLite. El `AggregateError` conserva las dos causas y excluye el reintento automático de la escritura afectada. Con diagnósticos habilitados, `storage_rollback_failed` registra sus códigos SQLite cuando están disponibles. Si la transacción ya terminó, se conserva el tratamiento habitual del error. Terminar la transacción no acredita la disponibilidad del almacenamiento.
+If `ROLLBACK` fails and SQLite remains in a transaction, the adapter immediately invalidates the shared connection, including history and catalog reads. Both entries stop accepting requests, and the server performs an orderly shutdown to cancel retries and release transports, listeners, and SQLite. The `AggregateError` preserves both causes and prevents automatic retry of the affected write. When diagnostics are enabled, `storage_rollback_failed` records SQLite error codes when available. If the transaction already ended, the usual error handling remains. Transaction termination alone does not establish that storage is available.
 
-## Seguridad y alcance
+## Security and Scope
 
-- Usa datos ficticios. El servidor carece de autenticación y autorización de aplicación. HMAC separa contextos y evita persistir identificadores del host en claro, aunque un cliente con acceso directo puede construir sus propios metadatos.
-- Ambos listeners usan loopback y validan `Host` y `Origin`. Las rutas cruzadas reciben 404 y Codex exige loopback también en el socket. El despliegue público de un servicio requeriría controles de identidad y autorización que no forman parte del runtime descrito aquí.
-- `manualReference` permite únicamente la recuperación excepcional de lectura de un snapshot Work por UUID desde el panel, incluso sin contexto Work. Puede resolver un plan de otro contexto Work, pero no concede historial, escritura, activación ni catálogo; los recursos ajenos de Codex quedan ocultos. Codex rechaza `manualReference` y restringe los planes al hilo.
-- El límite HTTP común es 2.856.960 bytes y devuelve 413 al excederse. Incluye el presupuesto para la creación máxima en JSON y la envoltura MCP. Protege la base y los respaldos como datos privados, pues contienen la clave HMAC.
-- Con diagnóstico habilitado, se deriva una etiqueta HMAC con una clave aleatoria propia de cada listener que se descarta al reiniciar. Los eventos de un contexto conservan su correlación dentro de esa entrada y ejecución, sin un directorio de etiquetas en memoria.
-- En la etapa 10 se verificó el aislamiento ordinario entre conversaciones Work, hilos Codex y ambos consumidores. Los accesos manuales Work→Work quedaron limitados a lectura excepcional; Work→Codex y las recuperaciones manuales desde Codex fueron rechazados. La implementación no autentica usuarios; cualquier futura exposición multiusuario requiere diseñar y validar autenticación y autorización por usuario.
+- Use synthetic data. The server has no application authentication or authorization. HMAC separates contexts and avoids storing host identifiers in clear text, although a client with direct access can construct its own metadata.
+- Both listeners use loopback and validate `Host` and `Origin`. Cross-entry routes return 404, and Codex also requires loopback on the socket. Public service deployment would require identity and authorization controls that are not part of this runtime.
+- `manualReference` permits only exceptional read-only retrieval of a Work snapshot by UUID from the panel, even without Work context. It can resolve a plan from another Work context, but does not grant history, writes, activation, or catalog access; unrelated Codex resources remain hidden. Codex rejects `manualReference` and restricts plans to the thread.
+- The shared HTTP body limit is 2,856,960 bytes and returns 413 when exceeded. It includes the budget for the largest creation payload in JSON plus MCP framing. Protect the database and backups as private data because they contain the HMAC key.
+- When diagnostics are enabled, each listener derives HMAC labels using its own random key, discarded on restart. Events from one context remain correlated within that listener and process without an in-memory label directory.
+- Stage 10 verified ordinary isolation among Work conversations, Codex threads, and both consumers. Manual Work-to-Work access was limited to exceptional reads; Work-to-Codex and manual recovery from Codex were rejected. The implementation does not authenticate users. Any future multi-user exposure requires designing and validating per-user authentication and authorization.
 
-## Versiones vigentes
+## Current Versions
 
-| Elemento | Versión o identificador |
+| Component | Version or identifier |
 | --- | --- |
-| Runtime MCP y versión visible del panel | 0.1.1. La compilación del panel lee `package.json`. |
-| Plugin | Su versión pertenece al manifiesto y al paquete preparado para cada host; es independiente del runtime. |
-| Identificación anunciada por el servidor MCP | 0.1.1, leída de `package.json` por el servidor. |
-| Recurso MCP Apps | `ui://agent-plan-tracker/v4/panel.html`. |
-| Contratos funcionales | Esquemas compartidos por servidor y panel, sin versión SemVer propia declarada. La versión negociada del protocolo MCP es independiente. |
-| Esquema SQLite | 2, mediante `PRAGMA user_version`. |
+| MCP runtime and visible panel version | 0.1.1. The panel build reads `package.json`. |
+| Plugin | Version belongs to the manifest and the package prepared for each host; it is independent of the runtime. |
+| MCP server identity | 0.1.1, read from `package.json` by the server. |
+| MCP Apps resource | `ui://agent-plan-tracker/v4/panel.html`. |
+| Functional contracts | Schemas shared by server and panel, with no separately declared SemVer. The negotiated MCP protocol version is independent. |
+| SQLite schema | 2, through `PRAGMA user_version`. |
 
-El SemVer del runtime identifica el servidor y el panel. El plugin se versiona por separado en su manifiesto; la skill conserva su propio contenido y no constituye un servidor. Cambia la URI del panel solo cuando una incompatibilidad del recurso o de sus datos lo justifique. Incrementa el esquema SQLite únicamente mediante una migración.
+Runtime SemVer identifies the server and panel. The plugin is versioned separately in its manifest; the skill has its own content and is not a server. Change the panel URI only when a resource or data incompatibility requires it. Increment the SQLite schema only through a migration.

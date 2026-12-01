@@ -1,6 +1,6 @@
 /**
- * Elimina solo las salidas compiladas que puede dejar obsoletas el compilador.
- * Preserva dist y cualquier evidencia/paquete ajeno a la compilación vigente.
+ * Removes only compiled outputs that the compiler can leave stale.
+ * Preserves `dist` and any evidence or package unrelated to the current build.
  */
 import { rm } from "node:fs/promises";
 

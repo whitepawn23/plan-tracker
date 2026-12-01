@@ -1,4 +1,4 @@
-/** Coordina reglas de plan con precondiciones persistidas y límites transaccionales. */
+/** Coordinates plan rules with persisted preconditions and transaction boundaries. */
 import { randomUUID } from "node:crypto";
 import { createInput } from "./contracts.js";
 import { ActivityStatus } from "./activity-status.js";
@@ -10,71 +10,71 @@ import { PlanErrorCode } from "./plan-error.js";
 import { DEFAULT_PAGE_SIZE } from "./functional-limits.js";
 import type { ActivateInput, ActivateOutput, CreateInput, HistoryInput, HistoryOutput, ListInput, ListOutput, LookupOutput, Plan, ReadOutput, UpdateInput } from "./contracts.js";
 
-/** Conserva el import público histórico del error en el módulo de PlanStore. */
+/** Preserves the historical public error import from the PlanStore module. */
 export { PlanError } from "./plan-error.js";
 
-/** Snapshot y contexto dueño que la persistencia devuelve al coordinador. */
+/** Snapshot and owning context returned from persistence to the coordinator. */
 export type PlanRecord = { plan: Plan; context?: string };
-/** Firma canónica y resultado original de una escritura idempotente. */
+/** Canonical signature and original result of an idempotent write. */
 export type Operation = { signature: string; plan: Plan };
-/** Resultado de selección confirmado, ligado a su firma de operación. */
+/** Confirmed selection result, bound to its operation signature. */
 export type Selection = ActivateOutput & { signature: string };
-/** Resultado interno de escritura e indicación de replay exacto. */
+/** Internal write result and indicator for an exact replay. */
 type WriteResult = { plan: Plan; replayed: boolean };
 
 /**
- * Puerto síncrono de persistencia utilizado mientras PlanStore conserva la transacción.
- * Las operaciones de escritura dentro de `transaction` deben ser atómicas en conjunto.
+ * Synchronous persistence port used while PlanStore owns the transaction.
+ * Write operations inside `transaction` must be atomic as a group.
  */
 export interface PlanPersistence {
-  /** Ejecuta el callback dentro de una transacción de escritura. */
+  /** Runs the callback inside a write transaction. */
   transaction<T>(work: () => T): T;
-  /** Ejecuta lecturas relacionadas sobre un mismo snapshot. */
+  /** Runs related reads against the same snapshot. */
   readTransaction<T>(work: () => T): T;
-  /** Lee un snapshot y su contexto propietario. */
+  /** Reads a snapshot and its owning context. */
   find(planId: string): PlanRecord | undefined;
-  /** Resuelve el plan seleccionado en un contexto. */
+  /** Resolves the selected plan in a context. */
   findByContext(context: string): string | undefined;
-  /** Busca el resultado persistido de una operación de contenido. */
+  /** Finds the persisted result of a content operation. */
   findOperation(operationId: string): Operation | undefined;
-  /** Indica si una raíz registró trabajo en sus revisiones previas. */
+  /** Whether a root recorded work in its earlier revisions. */
   hasActivityWork(planId: string, activityId: string): boolean;
-  /** Comprueba si un contexto conserva planes aunque no haya selección activa. */
+  /** Checks whether a context has plans even without an active selection. */
   hasPlans(context: string): boolean;
-  /** Comprueba existencia y propiedad en una revisión concreta. */
+  /** Checks existence and ownership at a specific revision. */
   findAtRevision(planId: string, revision: number): { context?: string } | undefined;
-  /** Lee resúmenes mínimos para el selector del panel. */
+  /** Reads minimal summaries for the panel selector. */
   listNavigation(context: string): NonNullable<LookupOutput["navigation"]>["plans"];
-  /** Lee una página de planes en el orden definido por el adaptador. */
+  /** Reads a page of plans in the order defined by the adapter. */
   listPlans(context: string, limit: number, afterPlanId?: string): ListOutput["plans"] | undefined;
-  /** Lee la revisión optimista de selección de un contexto. */
+  /** Reads a context's optimistic selection revision. */
   selectionRevision(context: string): number;
-  /** Busca el replay de una operación de selección. */
+  /** Finds the replay result of a selection operation. */
   findSelection(operationId: string): Selection | undefined;
-  /** Persiste selección y operación asociada en la misma transacción. */
+  /** Persists selection and its operation in the same transaction. */
   selectPlan(context: string, previous: string | undefined, operationId: string, selection: Selection): void;
-  /** Registra el nuevo plan antes de asociar su snapshot inicial. */
+  /** Registers a new plan before associating its initial snapshot. */
   insertPlan(planId: string, context?: string): void;
-  /** Agrega una revisión con su operación y snapshot completos. */
+  /** Appends a revision with its complete operation and snapshot. */
   appendRevision(operationId: string, operation: Operation): void;
-  /** Lee revisiones confirmadas a partir de un cursor. */
+  /** Reads committed revisions starting from a cursor. */
   listRevisions(planId: string, afterRevision: number, limit: number): HistoryOutput["entries"];
 }
 
-/** Orquesta selección, control de acceso, revisiones e idempotencia de los planes. */
+/** Orchestrates plan selection, access checks, revisions, and idempotency. */
 export class PlanStore {
   /**
-   * Recibe el puerto transaccional que conserva planes y revisiones.
-   * @param persistence Adaptador de persistencia síncrono para la operación actual.
+   * Receives the transactional port that stores plans and revisions.
+   * @param persistence Synchronous persistence adapter for the current operation.
    */
   constructor(private readonly persistence: PlanPersistence) {}
 
   /**
-   * Valida y crea un plan dentro de una sola transacción de escritura.
-   * @param input Datos validados contra el esquema de creación.
-   * @param context Contexto propietario que recibirá el plan activo.
-   * @returns Snapshot creado y si la solicitud fue un replay exacto.
-   * @throws {PlanError} Si falta contexto, la operación colisiona o no se puede cambiar de plan.
+   * Validates and creates a plan inside a single write transaction.
+   * @param input Data validated against the creation schema.
+   * @param context Owning context that will receive the active plan.
+   * @returns Created snapshot and whether the request was an exact replay.
+   * @throws {PlanError} If context is missing, the operation conflicts, or the plan cannot be switched.
    */
   create(input: CreateInput, context?: string): WriteResult {
     const validated = createInput.safeParse(input);
@@ -83,10 +83,10 @@ export class PlanStore {
   }
 
   /**
-   * Crea snapshot, revisión inicial y selección asociada; solo se llama en transacción.
-   * @param input Entrada normalizada de creación.
-   * @param context Contexto que debe quedar asociado al plan.
-   * @returns Snapshot creado o recuperado por replay.
+   * Creates the snapshot, initial revision, and associated selection; called only in a transaction.
+   * @param input Normalized creation input.
+   * @param context Context to associate with the plan.
+   * @returns Created snapshot or the snapshot recovered by replay.
    */
   private createPlan(input: CreateInput, context?: string): WriteResult {
     if (!context) throw new PlanError(PlanErrorCode.ContextRequired, "Conversation context is required to create a plan.");
@@ -130,13 +130,13 @@ export class PlanStore {
   }
 
   /**
-   * Lee snapshot y navegación desde un mismo snapshot transaccional.
-   * @param planId UUID opcional; si falta se resuelve el plan seleccionado del contexto.
-   * @param context Contexto del solicitante; puede faltar para lecturas manuales admitidas.
-   * @param knownRevision Si coincide, evita materializar y devolver un snapshot sin cambios.
-   * @param includePlans Incluye catálogo de navegación cuando hay contexto.
-   * @param allowManualReference Excepción explícita de acceso de solo lectura.
-   * @returns Resultado de lectura, revisión de selección y navegación opcional.
+   * Reads the snapshot and navigation data from one transactional snapshot.
+   * @param planId Optional UUID; when absent, resolves the plan selected in the context.
+   * @param context Requesting context; may be absent for supported manual reads.
+   * @param knownRevision When it matches, avoids materializing an unchanged snapshot.
+   * @param includePlans Includes navigation catalog when a context is available.
+   * @param allowManualReference Explicit read-only access exception.
+   * @returns Read result, selection revision, and optional navigation data.
    */
   lookup(planId: string | undefined, context: string | undefined, knownRevision?: number, includePlans = false,
     allowManualReference?: (owner?: string) => boolean): LookupOutput {
@@ -151,12 +151,12 @@ export class PlanStore {
   }
 
   /**
-   * Resuelve snapshot o respuesta sin cambios después de validar acceso al contexto.
-   * @param planId UUID explícito o vacío para resolver por contexto.
-   * @param context Contexto propietario esperado.
-   * @param knownRevision Revisión que el lector ya conserva.
-   * @param allowManualReference Excepción limitada de lectura manual.
-   * @returns Snapshot, respuesta sin cambios, ausencia de plan o falta de asociación.
+   * Resolves a snapshot or unchanged response after validating context access.
+   * @param planId Explicit UUID, or absent to resolve by context.
+   * @param context Expected owning context.
+   * @param knownRevision Revision already held by the reader.
+   * @param allowManualReference Limited manual-read exception.
+   * @returns Snapshot, unchanged response, no-plan result, or unbound result.
    */
   read(planId: string | undefined, context: string | undefined, knownRevision?: number,
     allowManualReference?: (owner?: string) => boolean): ReadOutput {
@@ -173,17 +173,17 @@ export class PlanStore {
   }
 
   /**
-   * Enumera planes con cursor ligado a la revisión de selección observada.
-   * @param input Límite y cursor devueltos por la página anterior.
-   * @param context Contexto que delimita el catálogo.
-   * @returns Página y cursor siguiente, o error si la selección invalidó el cursor.
+   * Lists plans using a cursor bound to the observed selection revision.
+   * @param input Limit and cursor returned by the previous page.
+   * @param context Context that bounds the catalog.
+   * @returns Page and next cursor, or an error if selection invalidated the cursor.
    */
   list(input: ListInput, context?: string): ListOutput {
     if (!context) throw new PlanError(PlanErrorCode.ContextRequired, "Conversation context is required to list plans.");
     return this.persistence.readTransaction(() => {
       const selectionRevision = this.persistence.selectionRevision(context);
       const { cursor, limit = DEFAULT_PAGE_SIZE } = input;
-      /** Construye el error común para cursores obsoletos o ajenos a la página. */
+      /** Builds the shared error for stale cursors or cursors outside the page. */
       const invalidCursor = () => new PlanError(PlanErrorCode.InvalidCursor, "Restart the list after a change in plan selection.");
       if (cursor && cursor.selectionRevision !== selectionRevision) throw invalidCursor();
       const page = this.persistence.listPlans(context, limit + 1, cursor?.planId);
@@ -196,11 +196,11 @@ export class PlanStore {
   }
 
   /**
-   * Activa un plan existente con control de selección y replay idempotente.
-   * @param input Plan, clave de operación y revisión esperada de selección.
-   * @param context Contexto propietario que debe contener el plan.
-   * @returns Selección vigente y si realmente cambió.
-   * @throws {PlanError} Por acceso, colisión de operación o precondiciones de cambio.
+   * Activates an existing plan with selection control and idempotent replay.
+   * @param input Plan, operation key, and expected selection revision.
+   * @param context Owning context that must contain the plan.
+   * @returns Current selection and whether it actually changed.
+   * @throws {PlanError} For access failures, operation conflicts, or switch preconditions.
    */
   activate(input: ActivateInput, context?: string): ActivateOutput {
     if (!context) throw new PlanError(PlanErrorCode.ContextRequired, "Conversation context is required to activate a plan.");
@@ -224,12 +224,12 @@ export class PlanStore {
   }
 
   /**
-   * Comprueba revisión y reglas de abandono del plan actual antes de cambiar selección.
-   * @param context Contexto cuya selección se protege.
-   * @param previous UUID actualmente seleccionado, si existe.
-   * @param input Revisión de selección y decisión para reemplazar trabajo pendiente.
-   * @returns Revisión de selección que debe avanzar al confirmar el cambio.
-   * @throws {PlanError} Si hay conflicto, actividad activa o trabajo sin decisión explícita.
+   * Checks revision and current-plan abandonment rules before changing selection.
+   * @param context Context whose selection is protected.
+   * @param previous Currently selected UUID, if any.
+   * @param input Selection revision and decision to replace unfinished work.
+   * @returns Selection revision to advance when the switch is committed.
+   * @throws {PlanError} For conflicts, active activities, or unfinished work without an explicit decision.
    */
   private checkSwitch(context: string, previous: string | undefined, input: {
     expectedSelectionRevision?: number; replaceUnfinished?: boolean;
@@ -251,22 +251,22 @@ export class PlanStore {
   }
 
   /**
-   * Resuelve y modifica el plan activo dentro de la transacción que agrega su revisión.
-   * @param input Lote ordenado, clave idempotente y revisión esperada.
-   * @param context Contexto requerido cuando se resuelve por selección activa.
-   * @returns Snapshot actualizado y si se recuperó por replay.
-   * @throws {PlanError} Si hay conflicto de acceso, selección, revisión u operación.
+   * Resolves and updates the active plan within the transaction that appends its revision.
+   * @param input Ordered batch, idempotency key, and expected revision.
+   * @param context Required context when resolving the active selection.
+   * @returns Updated snapshot and whether it was recovered by replay.
+   * @throws {PlanError} For access, selection, revision, or operation conflicts.
    */
   update(input: UpdateInput, context?: string): WriteResult {
     return this.persistence.transaction(() => this.updatePlan(input, context));
   }
 
   /**
-   * Lee historial confirmado de un plan con cursor acotado a su revisión vigente.
-   * @param input Plan opcional, cursor y límite de página.
-   * @param context Contexto propietario para resolver la selección activa.
-   * @returns Operaciones confirmadas y cursor siguiente del mismo plan.
-   * @throws {PlanError} Si no existe plan activo, el acceso falla o el cursor no es válido.
+   * Reads committed plan history with a cursor bounded by its current revision.
+   * @param input Optional plan, cursor, and page limit.
+   * @param context Owning context used to resolve the active selection.
+   * @returns Committed operations and the next cursor for the same plan.
+   * @throws {PlanError} If no plan is active, access fails, or the cursor is invalid.
    */
   history(input: HistoryInput, context?: string): HistoryOutput {
     const { cursor, limit = DEFAULT_PAGE_SIZE } = input;
@@ -284,9 +284,9 @@ export class PlanStore {
   }
 
   /**
-   * Coordina replay, acceso, selección y revisión antes de delegar la mutación ordenada.
-   * La consulta de trabajo histórico y el agregado de revisión permanecen en la
-   * transacción abierta por `update`; una excepción descarta el lote completo.
+   * Coordinates replay, access, selection, and revision checks before applying the ordered mutation.
+   * Historical-work lookup and revision append remain inside the transaction opened by `update`;
+   * an exception rolls back the entire batch.
    */
   private updatePlan(input: UpdateInput, context?: string): WriteResult {
     const { operationId, ...payload } = input;
@@ -337,12 +337,12 @@ export class PlanStore {
   }
 
   /**
-   * Lee un plan y exige el contexto dueño, salvo excepción de lectura explícita.
-   * @param planId UUID solicitado.
-   * @param context Contexto que debe ser propietario.
-   * @param allowManualReference Excepción de lectura de solo snapshot.
-   * @returns Registro del plan después de comprobar acceso.
-   * @throws {PlanError} Usa `plan_not_found` para UUID inexistente o ajeno.
+   * Reads a plan and requires its owning context unless an explicit read exception applies.
+   * @param planId Requested UUID.
+   * @param context Context that must own the plan.
+   * @param allowManualReference Snapshot-only read exception.
+   * @returns Plan record after access has been checked.
+   * @throws {PlanError} Uses `plan_not_found` for missing or foreign UUIDs.
    */
   private find(planId: string, context?: string, allowManualReference?: (owner?: string) => boolean): PlanRecord {
     const record = this.persistence.find(planId);
@@ -352,11 +352,11 @@ export class PlanStore {
   }
 
   /**
-   * Oculta planes ajenos como no encontrados para no revelar su existencia.
-   * @param owner Contexto asociado al registro.
-   * @param context Contexto del solicitante.
-   * @param allowManualReference Excepción explícita de lectura limitada.
-   * @throws {PlanError} Si la política no permite leer el registro.
+   * Hides foreign plans as not found to avoid revealing their existence.
+   * @param owner Context associated with the record.
+   * @param context Requesting context.
+   * @param allowManualReference Explicit limited-read exception.
+   * @throws {PlanError} If policy does not allow reading the record.
    */
   private requireAccess(owner?: string, context?: string, allowManualReference?: (owner?: string) => boolean): void {
     if ((!context || owner !== context) && !allowManualReference?.(owner)) {
@@ -365,11 +365,11 @@ export class PlanStore {
   }
 
   /**
-   * Devuelve un resultado exacto o rechaza reutilizar su clave con otro payload.
-   * @param operationId Clave consultada en el historial de escrituras.
-   * @param signature Representación canónica de operación y destino.
-   * @returns Snapshot anterior o undefined si la operación es nueva.
-   * @throws {PlanError} Si la clave ya identifica otra escritura o selección.
+   * Returns an exact result or rejects reuse of its key with another payload.
+   * @param operationId Key queried in the write history.
+   * @param signature Canonical representation of the operation and target.
+   * @returns Previous snapshot, or undefined when the operation is new.
+   * @throws {PlanError} If the key already identifies another write or selection.
    */
   private replay(operationId: string, signature: string): Plan | undefined {
     const previous = this.persistence.findOperation(operationId);

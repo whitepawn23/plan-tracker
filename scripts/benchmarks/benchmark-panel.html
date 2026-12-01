@@ -1,12 +1,12 @@
-<!-- Host de medición del bundle en Chromium; el puente y sus respuestas son sintéticos. -->
+<!-- Chromium bundle measurement host; the bridge and its responses are synthetic. -->
 <!doctype html>
 <meta charset="utf-8">
 <title>Panel benchmark</title>
 <script type="module">
-/** Comprobaciones visuales que se devuelven al proceso de medición. */
+/** Visual checks returned to the measurement process. */
 const checks = [];
 let error;
-/** Espera al siguiente frame renderizado del navegador. */
+/** Waits for the next rendered browser frame. */
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 try {
   for (const count of [4, 100, 420]) {
@@ -21,10 +21,10 @@ try {
       for (let i = 0; i < (count === 4 ? 4 : 20); i++) {
         const activityId = crypto.randomUUID();
         const children = count === 4 ? 0 : (count - 20) / 20;
-        activities.push({ activityId, title: 'Raíz ' + i, position: i + 1, status: 'pending',
+        activities.push({ activityId, title: 'Root ' + i, position: i + 1, status: 'pending',
           ...(children ? { subactivityProgress: { completed: 0, total: children, percent: 0 } } : {}) });
         for (let j = 0; j < children; j++) activities.push({ activityId: crypto.randomUUID(),
-          parentActivityId: activityId, title: 'Subactividad ' + j, position: j + 1, status: 'pending' });
+          parentActivityId: activityId, title: 'Subactivity ' + j, position: j + 1, status: 'pending' });
       }
       let revision = 1;
       const listener = ({ source, origin, data: request }) => {
@@ -35,14 +35,14 @@ try {
             hostCapabilities: { serverTools: {} }, hostContext: { theme: 'light' } };
         } else if (request.method === 'tools/call') {
           result = { content: [], structuredContent: { result: { status: 'snapshot', plan: {
-            planId, revision, title: 'Benchmark ' + revision, objective: 'Medir renderización',
+            planId, revision, title: 'Benchmark ' + revision, objective: 'Measure rendering',
             createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
             progressPercent: 0, activities, currentActivityId: null,
           } } } };
         } else return;
         source.postMessage({ jsonrpc: '2.0', id: request.id, result }, origin);
       };
-      /** Resuelve cuando el texto llega al DOM y se procesa el siguiente frame. */
+      /** Resolves when text reaches the DOM and the next frame is processed. */
       async function rendered() {
         const deadline = performance.now() + 3000;
         while (frame.contentDocument?.querySelector('#plan-title')?.textContent !== 'Benchmark ' + revision) {

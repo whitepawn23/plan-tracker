@@ -1,4 +1,4 @@
-/** Mide consultas de solo lectura sobre la base sintética de una corrida existente. */
+/** Measures read-only queries against an existing run's synthetic database. */
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';

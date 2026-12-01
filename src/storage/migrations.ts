@@ -1,4 +1,4 @@
-/** Registro ordenado e inmutable de migraciones incrementales; no editar SQL histórico. */
+/** Ordered, immutable registry of incremental migrations; do not edit historical SQL. */
 export const migrations = [
   {
     version: 1,

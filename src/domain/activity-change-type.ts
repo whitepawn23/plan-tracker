@@ -1,18 +1,18 @@
-/** Discriminadores estables de las operaciones sobre actividades. */
+/** Stable discriminators for activity operations. */
 export const ActivityChangeType = {
-  /** Cambia el estado de una actividad hoja. */
+  /** Changes the status of a leaf activity. */
   SetStatus: "set_status",
-  /** Reabre una actividad terminal. */
+  /** Reopens a terminal activity. */
   ReopenActivity: "reopen_activity",
-  /** Incorpora una raíz o subactividad. */
+  /** Adds a root activity or subactivity. */
   AddActivity: "add_activity",
-  /** Cambia el título de una actividad. */
+  /** Changes an activity title. */
   RenameActivity: "rename_activity",
-  /** Cambia o elimina la descripción de una actividad. */
+  /** Changes or removes an activity description. */
   SetActivityDescription: "set_activity_description",
-  /** Cambia el orden de un grupo de actividades. */
+  /** Changes the order of an activity group. */
   ReorderActivities: "reorder_activities",
 } as const;
 
-/** Unión de discriminadores serializados admitidos por los contratos. */
+/** Union of serialized discriminators accepted by the contracts. */
 export type ActivityChangeTypeValue = typeof ActivityChangeType[keyof typeof ActivityChangeType];

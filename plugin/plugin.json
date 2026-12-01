@@ -2,14 +2,14 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-plan-tracker",
   "version": "1.0.6",
-  "description": "Plan Tracker organiza planes por etapas, actividades, bloqueos y progreso del trabajo de agentes en ChatGPT y Codex.",
+  "description": "Plan Tracker organizes agent work into plans, activities, blockers, and progress tracking for ChatGPT and Codex.",
   "extensions": {
     "com.openai": {
       "apps": "./.app.json",
       "interface": {
         "displayName": "Plan Tracker",
-        "shortDescription": "Planes y avances de agentes",
-        "longDescription": "Organiza planes por etapas, registra actividades y bloqueos, y consulta el progreso y el historial del trabajo de agentes en ChatGPT y Codex.",
+        "shortDescription": "Track AI agent plans and progress",
+        "longDescription": "Organize work into stages, track activities and blockers, and review agent progress and history in ChatGPT and Codex.",
         "brandColor": "#098A76",
         "composerIcon": "./assets/channel-icon.png",
         "logo": "./assets/plan-tracker-logo.png"

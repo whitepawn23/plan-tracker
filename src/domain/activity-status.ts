@@ -1,23 +1,23 @@
-/** Catálogo de estados de actividad compartido por dominio, transporte y panel. */
+/** Activity status catalog shared by the domain, transport, and panel. */
 export const ActivityStatus = {
-  /** Actividad aún no iniciada. */
+  /** Activity has not started. */
   Pending: "pending",
-  /** Actividad actualmente en ejecución. */
+  /** Activity is currently in progress. */
   InProgress: "in_progress",
-  /** Actividad completada. */
+  /** Activity is completed. */
   Completed: "completed",
-  /** Actividad bloqueada por un impedimento. */
+  /** Activity is blocked by an obstacle. */
   Blocked: "blocked",
-  /** Actividad aplazada de forma explícita. */
+  /** Activity was explicitly deferred. */
   Deferred: "deferred",
-  /** Actividad cancelada. */
+  /** Activity was cancelled. */
   Cancelled: "cancelled",
 } as const;
 
-/** Unión de valores admitidos por el catálogo de estados. */
+/** Union of values accepted by the status catalog. */
 export type ActivityStatusValue = typeof ActivityStatus[keyof typeof ActivityStatus];
 
-/** Indica si un estado representa el fin del ciclo activo de una actividad. */
+/** Whether a status represents the end of an activity active lifecycle. */
 export function isTerminalStatus(status: ActivityStatusValue): boolean {
   return status === ActivityStatus.Completed || status === ActivityStatus.Cancelled;
 }

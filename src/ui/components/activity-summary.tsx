@@ -1,14 +1,14 @@
-/** Resume las actividades principales por estado sin mantener estado derivado. */
+/** Summarizes root activities by status without storing derived state. */
 import type { Plan } from "../../domain/contracts.js";
 import { activityStatuses } from "./activity-status.js";
 
-/** Propiedades del resumen; recibe únicamente actividades raíz. */
+/** Summary properties; receives root activities only. */
 export interface ActivitySummaryProps {
-  /** Actividades principales cuyo estado se contabiliza. */
+  /** Root activities whose status is counted. */
   activities: Plan["activities"];
 }
 
-/** Calcula y presenta los recuentos localizados de los estados no vacíos. */
+/** Calculates and displays counts for non-empty statuses. */
 export function ActivitySummary({ activities }: ActivitySummaryProps) {
   const counts: Partial<Record<Plan["activities"][number]["status"], number>> = {};
   for (const { status } of activities) counts[status] = (counts[status] ?? 0) + 1;

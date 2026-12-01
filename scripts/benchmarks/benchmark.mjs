@@ -1,6 +1,6 @@
 /**
- * Generador de benchmarks MCP de referencia: levanta dos entradas locales,
- * ejecuta escenarios sintéticos y guarda muestras reproducibles bajo `dist`.
+ * Generates reference MCP benchmarks by starting two local entries, running
+ * synthetic scenarios, and saving reproducible samples under `dist`.
  */
 import assert from 'node:assert/strict';
 import { fork, execFileSync } from 'node:child_process';
@@ -71,7 +71,7 @@ if (process.send) {
   const clients = [];
   const results = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), node: process.version, os: os.version(), cpu: os.cpus()[0].model, cores: os.cpus().length,
     ram: os.totalmem(), seconds, diagnostics, samples: [], rows: [] };
-  /** Toma una muestra IPC de recursos en el hijo servidor sin interferir con tráfico. */
+  /** Takes an IPC resource sample from the server child without interfering with traffic. */
   const sample = async (phase) => {
     const received = once(child, 'message');
     child.send('sample');
@@ -93,9 +93,9 @@ if (process.send) {
       assert(!response.isError, JSON.stringify(response.structuredContent));
       return response.structuredContent;
     };
-    const activity = (i) => ({ title: 'Actividad ' + i, description: 'Evaluar un requisito sintético.' });
+    const activity = (i) => ({ title: 'Activity ' + i, description: 'Evaluate a synthetic requirement.' });
     const create = (context, count = 4, selection, entry = 0, children = 0) => ok('plan_create', {
-      title: 'Plan sintético', description: 'Medir el ciclo de vida del plan.', objective: 'Medir el software.',
+      title: 'Synthetic plan', description: 'Measure the plan lifecycle.', objective: 'Measure the software.',
       activities: Array.from({ length: count }, (_, i) => ({
         ...activity(i), ...(children ? { subactivities: Array.from({ length: children }, (_, j) => activity(j)) } : {}),
       })),
@@ -103,7 +103,7 @@ if (process.send) {
     }, context, entry);
     const args = (plan, title) => ({ planId: plan.planId, expectedRevision: plan.revision,
       operationId: randomUUID(), changes: [{ type: 'rename_activity', activityId: plan.activities[0].activityId, title }] });
-    /** Mide latencias y bytes de un escenario tras calentamiento y repeticiones. */
+    /** Measures scenario latency and bytes after warm-up and repetitions. */
     const measure = async (name, work, count = 60, concurrency = 1) => {
       for (let j = 0; j < 5; j++) await work(j);
       for (let rep = 1; rep <= 3; rep++) {
@@ -160,7 +160,7 @@ if (process.send) {
     let codex = (await create('writes', 4, undefined, 1)).plan;
     for (const [tag, target] of [['short', 1], ['long', 256]]) {
       while (work.revision < target) {
-        work = (await ok('plan_update', args(work, 'Revisión ' + work.revision), 'writes')).plan;
+        work = (await ok('plan_update', args(work, 'Revision ' + work.revision), 'writes')).plan;
       }
       await measure('history-' + tag, () => ok('plan_history', { limit: 20 }, 'writes'));
     }
@@ -192,7 +192,7 @@ if (process.send) {
       locker.exec('BEGIN IMMEDIATE');
       const start = performance.now();
       const target = (await ok('plan_get', {}, 'writes')).result.plan;
-      const rejected = await call('plan_update', args(target, 'Contención'), 'writes');
+      const rejected = await call('plan_update', args(target, 'Contention'), 'writes');
       assert.equal(rejected.structuredContent.code, 'storage_busy');
       results.busyMs = performance.now() - start;
     } finally {

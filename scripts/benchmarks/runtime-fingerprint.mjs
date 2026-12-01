@@ -1,20 +1,20 @@
-/** Huella determinista del runtime compilado incluido en las mediciones. */
+/** Deterministic fingerprint of the compiled runtime included in measurements. */
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-/** Identifica el encuadre aplicado a rutas, longitudes y contenido de módulos. */
+/** Identifies the framing applied to module paths, lengths, and content. */
 export const RUNTIME_FINGERPRINT_ALGORITHM = "sha256-dist-src-js-path-length-content-v2";
 
 /**
- * Calcula SHA-256 sobre todos los módulos JavaScript del runtime.
- * Las rutas relativas se ordenan lexicográficamente y cada entrada se codifica
- * con ruta UTF-8, byte NUL, longitud uint64 big-endian y contenido íntegro.
- * @param runtimeRoot Raíz de `dist/src` de la compilación que se medirá.
- * @returns Digest hexadecimal que cambia ante cambios de ruta o contenido.
+ * Calculates SHA-256 across every JavaScript module in the runtime.
+ * Relative paths are sorted lexicographically, and each entry is encoded as
+ * UTF-8 path, NUL byte, uint64 big-endian length, and complete content.
+ * @param runtimeRoot `dist/src` root for the build to measure.
+ * @returns Hexadecimal digest that changes when paths or content change.
  */
 export async function fingerprintRuntime(runtimeRoot) {
-  /** Enumera módulos sin seguir enlaces y conserva solo archivos JavaScript. */
+  /** Lists modules without following links and retains JavaScript files only. */
   async function modules(directory, prefix = "") {
     const entries = await readdir(directory, { withFileTypes: true });
     const files = [];

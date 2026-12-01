@@ -1,65 +1,65 @@
-/** Define esquemas de validación MCP y tipos de dominio derivados de esos esquemas. */
+/** Defines MCP validation schemas and domain types inferred from those schemas. */
 import { z } from "zod";
 import { ActivityStatus } from "./activity-status.js";
 import { ActivityChangeType } from "./activity-change-type.js";
 import { MAX_ACTIVITY_DESCRIPTION_LENGTH, MAX_CHANGES_PER_UPDATE, MAX_DESCRIPTION_LENGTH, MAX_INITIAL_ROOT_ACTIVITIES, MAX_OPERATION_ID_LENGTH, MAX_PAGE_SIZE, MAX_PLAN_DESCRIPTION_LENGTH, MAX_SUBACTIVITIES_PER_PARENT, MAX_TITLE_LENGTH } from "./functional-limits.js";
 
-/** Máximo histórico de raíces persistidas; independiente de límites de nuevas escrituras. */
+/** Historical maximum for persisted roots; independent of new-write limits. */
 const HISTORICAL_CREATE_ROOT_LIMIT = 20;
-/** Máximo histórico de hijos conservado al proyectar operaciones ya confirmadas. */
+/** Historical maximum for children when projecting already-confirmed operations. */
 const HISTORICAL_CREATE_CHILD_LIMIT = 20;
 
-/** Texto obligatorio de título, recortado y limitado para planes y actividades. */
+/** Required title text, trimmed and length-limited for plans and activities. */
 const title = z.string().trim().min(1).max(MAX_TITLE_LENGTH);
-/** Texto de descripción general con límites comunes del producto. */
+/** General description text with shared product limits. */
 const description = z.string().trim().min(1).max(MAX_DESCRIPTION_LENGTH);
-/** Descripción corta de propósito usada en planes y catálogos. */
+/** Concise purpose description used in plans and catalogs. */
 const planDescription = z.string().trim().min(1).max(MAX_PLAN_DESCRIPTION_LENGTH)
   .describe("Specific summary of the plan objective that does not merely repeat the title.");
-/** Descripción de actividad requerida al crearla, con alcance conciso. */
+/** Required concise-scope activity description used when creating an activity. */
 const activityDescription = z.string().trim().min(1).max(MAX_ACTIVITY_DESCRIPTION_LENGTH)
   .describe("Brief objective and scope, ideally 100–300 characters. Do not include full documents, conversations, or long results.");
-/** Campos comunes al leer o registrar actividades existentes. */
+/** Fields shared when reading or recording existing activities. */
 const activityDetails = { title, description: activityDescription.optional() };
-/** Campos requeridos para una actividad nueva. */
+/** Required fields for a new activity. */
 const newActivityDetails = { title, description: activityDescription };
-/** Validador del identificador UUID estable de un plan. */
+/** Validator for a stable plan UUID. */
 export const planId = z.uuid();
-/** Validador interno de UUID para actividades y relaciones. */
+/** Internal UUID validator for activities and relationships. */
 const activityId = z.uuid();
-/** Clave de idempotencia de una operación de escritura. */
+/** Idempotency key for a write operation. */
 const operationId = z.string().trim().min(1).max(MAX_OPERATION_ID_LENGTH);
-/** Revisión positiva de contenido o historial. */
+/** Positive content or history revision. */
 const revision = z.int().positive();
-/** Revisión no negativa de selección, cuyo valor inicial es cero. */
+/** Non-negative selection revision, initially zero. */
 const selectionRevision = z.int().nonnegative();
-/** Precondiciones opcionales para abandonar la selección actual. */
+/** Optional preconditions for leaving the current selection. */
 const switchOptions = {
   expectedSelectionRevision: selectionRevision.optional(),
   replaceUnfinished: z.boolean().optional().describe("Set true only after an explicit decision to leave unfinished work."),
 };
-/** Estados admitidos por las actividades y los contratos históricos. */
+/** Statuses accepted by activities and historical contracts. */
 const status = z.enum(ActivityStatus);
-/** Recuento entero no negativo empleado por los agregados. */
+/** Non-negative integer count used by aggregates. */
 const count = z.int().nonnegative();
-/** Porcentaje expresado entre cero y cien. */
+/** Percentage expressed from zero through one hundred. */
 const percent = z.number().min(0).max(100);
-/** Forma compartida del progreso agregado. */
+/** Shared shape for aggregated progress. */
 const progress = z.strictObject({ completed: count, total: count, percent });
-/** Motivos agregados de bloqueo y aplazamiento derivados de hijos. */
+/** Aggregated blocker and deferral reasons derived from children. */
 const derivedReason = z.strictObject({ blocked: count, deferred: count });
-/** Campos calculados opcionales que pueden faltar en snapshots históricos. */
+/** Optional computed fields that may be missing from historical snapshots. */
 const activityProgressDetails = {
   subactivityProgress: progress.optional(),
   derivedReason: derivedReason.optional(),
 };
-/** Construye el esquema de subactividades con los mismos límites que su nivel. */
+/** Builds the subactivity schema with the same limits as its level. */
 const children = <T extends typeof activityDetails | typeof newActivityDetails>(details: T) =>
   z.array(z.strictObject(details)).min(1).max(MAX_SUBACTIVITIES_PER_PARENT).optional();
-/** Valida hijos de operaciones históricas con el límite fijado por el formato persistido. */
+/** Validates children in historical operations using the persisted-format limit. */
 const historicalChildren = z.array(z.strictObject(activityDetails)).min(1).max(HISTORICAL_CREATE_CHILD_LIMIT).optional();
 
-/** Contrato de creación; el servidor asigna identificadores y revisiones. */
+/** Creation contract; the server assigns identifiers and revisions. */
 export const createInput = z.strictObject({
   title,
   description: planDescription,
@@ -69,7 +69,7 @@ export const createInput = z.strictObject({
   ...switchOptions,
 });
 
-/** Selector de lectura MCP, con opciones de navegación y recuperación del panel. */
+/** MCP read selector with panel navigation and recovery options. */
 export const getInput = z.strictObject({
   planId: planId.optional().describe("Omit to resolve the plan associated with the current conversation."),
   knownRevision: revision.optional(),
@@ -78,7 +78,7 @@ export const getInput = z.strictObject({
   manualReference: z.boolean().optional().describe("Advanced panel recovery by reference, available only in ChatGPT Work."),
 });
 
-/** Construye el esquema del lote de cambios para creación o actualización. */
+/** Builds the change-batch schema for creation or update. */
 function changes<T extends typeof activityDetails | typeof newActivityDetails>(details: T) {
   return z.array(z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal(ActivityChangeType.SetStatus), activityId, status, blockedReason: description.optional(), deferredReason: description.optional() }),
@@ -99,7 +99,7 @@ function changes<T extends typeof activityDetails | typeof newActivityDetails>(d
   ])).min(1).max(MAX_CHANGES_PER_UPDATE);
 }
 
-/** Contrato de actualización ordenada y control optimista de revisión. */
+/** Ordered update contract with optimistic revision control. */
 export const updateInput = z.strictObject({
   planId: planId.optional(),
   expectedSelectionRevision: selectionRevision.optional().describe("Required when resolving the active plan without planId."),
@@ -108,19 +108,19 @@ export const updateInput = z.strictObject({
   changes: changes(newActivityDetails),
 });
 
-/** Entrada para presentar el panel de un plan activo o explícito. */
+/** Input for displaying the active or explicitly selected plan in the panel. */
 export const panelInput = z.strictObject({ planId: planId.optional() });
 
-/** Cursor de historial ligado a un plan concreto. */
+/** History cursor bound to a specific plan. */
 const historyCursor = z.strictObject({ planId, afterRevision: revision });
-/** Entrada paginada de historial. */
+/** Paginated history input. */
 export const historyInput = z.strictObject({
   planId: planId.optional(),
   cursor: historyCursor.optional(),
   limit: z.int().min(1).max(MAX_PAGE_SIZE).optional(),
 });
 
-/** Forma pública de operaciones ya confirmadas en el historial. */
+/** Public shape of operations already committed to history. */
 const historyOperation = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("create"),
@@ -134,7 +134,7 @@ const historyOperation = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** Snapshot histórico y cursor opcional de la página siguiente. */
+/** Historical snapshot and optional cursor for the next page. */
 export const historyOutput = z.strictObject({
   planId,
   entries: z.array(z.strictObject({
@@ -153,7 +153,7 @@ export const historyOutput = z.strictObject({
   nextCursor: historyCursor.nullable(),
 });
 
-/** Esquema de actividad completa, incluidos los campos derivados del servidor. */
+/** Full activity schema, including server-derived fields. */
 const activity = z.strictObject({
   activityId,
   parentActivityId: activityId.optional(),
@@ -165,7 +165,7 @@ const activity = z.strictObject({
   ...activityProgressDetails,
 });
 
-/** Fuente de verdad del plan compartida por almacenamiento, servidor y panel. */
+/** Plan source of truth shared by storage, server, and panel. */
 export const planSchema = z.strictObject({
   planId,
   title,
@@ -180,7 +180,7 @@ export const planSchema = z.strictObject({
   currentActivityId: activityId.nullable(),
 });
 
-/** Resultados discriminados de una lectura MCP. */
+/** Discriminated results for an MCP read. */
 export const readOutput = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("snapshot"), plan: planSchema }),
   z.strictObject({ status: z.literal("unchanged"), planId, revision }),
@@ -188,24 +188,24 @@ export const readOutput = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("no_active") }),
 ]);
 
-/** Campos de navegación que no cargan snapshots completos. */
+/** Navigation fields that do not load full snapshots. */
 const navigationPlan = z.strictObject({ planId, title, description: planDescription.optional(), active: z.boolean() });
-/** Catálogo de navegación con la revisión de selección que lo produjo. */
+/** Navigation catalog with the selection revision that produced it. */
 export const navigationSchema = z.strictObject({
   selectionRevision,
   plans: z.array(navigationPlan),
 });
-/** Respuesta de lectura con catálogo opcional para el selector del panel. */
+/** Read response with an optional catalog for the panel selector. */
 export const lookupOutput = z.strictObject({
   result: readOutput,
   selectionRevision: selectionRevision.optional(),
   navigation: navigationSchema.optional(),
 });
-/** Cursor de listado invalidado por un cambio en la revisión de selección. */
+/** List cursor invalidated when the selection revision changes. */
 const listCursor = z.strictObject({ planId, selectionRevision });
-/** Entrada de paginación de planes. */
+/** Plan pagination input. */
 export const listInput = z.strictObject({ cursor: listCursor.optional(), limit: z.int().min(1).max(MAX_PAGE_SIZE).optional() });
-/** Resumen de planes y cursor de navegación de una conversación. */
+/** Conversation plan summaries and navigation cursor. */
 export const listOutput = z.strictObject({
   selectionRevision,
   plans: z.array(navigationPlan.extend({
@@ -218,38 +218,38 @@ export const listOutput = z.strictObject({
   })),
   nextCursor: listCursor.nullable(),
 });
-/** Entrada idempotente para seleccionar un plan existente. */
+/** Idempotent input for selecting an existing plan. */
 export const activateInput = z.strictObject({ planId, operationId, ...switchOptions });
-/** Resultado de activación y revisión de selección. */
+/** Activation result and selection revision. */
 export const activateOutput = z.strictObject({ planId, selectionRevision, changed: z.boolean() });
 
-/** Snapshot completo derivado del esquema Zod del plan. */
+/** Complete snapshot inferred from the plan Zod schema. */
 export type Plan = z.infer<typeof planSchema>;
-/** Entrada de creación derivada de su esquema Zod. */
+/** Creation input inferred from its Zod schema. */
 export type CreateInput = z.infer<typeof createInput>;
-/** Entrada de actualización derivada de su esquema Zod. */
+/** Update input inferred from its Zod schema. */
 export type UpdateInput = z.infer<typeof updateInput>;
-/** Unión de resultados de lectura derivada del esquema. */
+/** Read-result union inferred from the schema. */
 export type ReadOutput = z.infer<typeof readOutput>;
-/** Entrada de historial derivada de su esquema. */
+/** History input inferred from its schema. */
 export type HistoryInput = z.infer<typeof historyInput>;
-/** Salida de historial derivada de su esquema. */
+/** History output inferred from its schema. */
 export type HistoryOutput = z.infer<typeof historyOutput>;
-/** Entrada de listado derivada de su esquema. */
+/** List input inferred from its schema. */
 export type ListInput = z.infer<typeof listInput>;
-/** Salida de listado derivada de su esquema. */
+/** List output inferred from its schema. */
 export type ListOutput = z.infer<typeof listOutput>;
-/** Entrada de activación derivada de su esquema. */
+/** Activation input inferred from its schema. */
 export type ActivateInput = z.infer<typeof activateInput>;
-/** Resultado de activación derivado de su esquema. */
+/** Activation result inferred from its schema. */
 export type ActivateOutput = z.infer<typeof activateOutput>;
-/** Respuesta de lectura con navegación derivada de su esquema. */
+/** Read response with navigation data inferred from its schema. */
 export type LookupOutput = z.infer<typeof lookupOutput>;
 
 /**
- * Cuenta progreso sobre el nivel recibido, excluyendo canceladas del total.
- * @param activities Actividades a contar; se leen sin modificar.
- * @returns Total, completadas y porcentaje redondeado a una décima.
+ * Counts progress at the supplied level, excluding cancelled activities from the total.
+ * @param activities Activities to count; they are read without modification.
+ * @returns Total, completed count, and percentage rounded to one decimal place.
  */
 export function activityProgress(activities: readonly Plan["activities"][number][]) {
   let completed = 0;

@@ -1,4 +1,4 @@
-/** Reconstruye CSV y agregados desde evidencia guardada, sin invocar el modelo. */
+/** Rebuilds CSV and aggregates from saved evidence without invoking a model. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -8,16 +8,16 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const dir = resolve(process.argv[2] ?? '');
-assert(process.argv[2], 'Uso: node scripts/benchmarks/benchmark-ai-cli-summary.mjs <corrida> [--review]');
-/** Lee un artefacto UTF-8 de la corrida seleccionada. */
+assert(process.argv[2], 'Usage: node scripts/benchmarks/benchmark-ai-cli-summary.mjs <run-directory> [--review]');
+/** Reads a UTF-8 artifact from the selected run. */
 const read = async (name) => readFile(join(dir, name), 'utf8');
-/** Lee y decodifica el artefacto JSON indicado. */
+/** Reads and decodes the specified JSON artifact. */
 const json = async (name) => JSON.parse(await read(name));
-/** Lee un archivo JSONL y decodifica cada registro. */
+/** Reads a JSONL file and decodes each record. */
 const ndjson = async (name) => (await read(name)).trim().split(/\r?\n/).map((line) => JSON.parse(line));
-/** Sobrescribe un agregado JSON reproducible en el directorio de resultados. */
+/** Overwrites a reproducible JSON aggregate in the results directory. */
 const save = (name, value) => writeFile(join(dir, name), JSON.stringify(value, null, 2) + '\n');
-/** Escribe filas CSV con unión de columnas y escape de comillas. */
+/** Writes CSV rows using the union of columns and escapes quotes. */
 const csv = async (name, rows) => {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const cell = (val) => val === null || val === undefined ? '' : '"' + String(val).replaceAll('"', '""') + '"';
@@ -27,7 +27,7 @@ const csv = async (name, rows) => {
 };
 const { schedule } = await json('manifest.json');
 const turns = await ndjson('turns.ndjson');
-/** Deriva un identificador de revisión no reversible para asignación ciega. */
+/** Derives a non-reversible review identifier for blinded assignment. */
 const reviewKey = (runId) => createHash('sha256').update('review-8.6/' + runId).digest('hex').slice(0, 10);
 const cases = schedule.map((task) => ({
   ...task, reviewId: reviewKey(task.runId), turns: turns.filter((turn) => turn.runId === task.runId),
@@ -40,7 +40,7 @@ if (process.argv[3] === '--review') {
 }
 
 const metrics = ['input', 'cachedInput', 'uncachedInput', 'output', 'total', 'reasoningOutput', 'cacheWriteInput'];
-/** Acepta exclusivamente valores finitos en sumas y contrastes numéricos. */
+/** Accepts only finite values in sums and numeric contrasts. */
 const isFiniteNumber = (x) => typeof x === 'number' && Number.isFinite(x);
 if (process.argv[3] === '--resume-evidence') {
   const home = process.env.CODEX_HOME ?? join(homedir(), '.codex');
@@ -138,7 +138,7 @@ const ratings = await json('quality-ratings.json');
 const calibration = await json('resume-usage.json');
 const calibrationByRun = new Map(calibration.map((row) => [row.runId, row]));
 const goodOutcomes = new Set(['accepted', 'replayed', 'read', 'selected', 'snapshot', 'unbound', 'no_active', 'unchanged']);
-/** Suma solo mediciones numéricas válidas del campo indicado. */
+/** Sums only valid numeric measurements for the specified field. */
 function sum(rows, key) {
   return rows.length > 0 && rows.every((row) => isFiniteNumber(row[key]))
     ? rows.reduce((total, row) => total + row[key], 0) : null;
@@ -151,7 +151,7 @@ for (const task of cases) {
   const { runId, blockId, scenario, position, condition, reviewId } = task;
   const ids = { runId, blockId, scenario, position, condition };
   const scores = ratings[reviewId];
-  assert.equal(scores?.length, task.turns.length, `Falta evaluación de ${reviewId}`);
+  assert.equal(scores?.length, task.turns.length, `Missing evaluation for ${reviewId}`);
   const allRevisions = task.turns.flatMap((turn) => turn.revisions);
   const activated = allRevisions.length > 0 || task.turns.some((turn) =>
     turn.calls.some((call) => call.tracker && call.tool === 'plan_activate' && call.outcome === 'selected'));
@@ -251,7 +251,7 @@ for (const [scope, rows] of [['task', tasks], ['resume', turnRows.filter((row) =
   }
 }
 
-/** Resume una muestra numérica con mediana, rango e IQR reproducibles. */
+/** Summarizes a numeric sample with reproducible median, range, and IQR. */
 function describe(values) {
   const sorted = values.filter(isFiniteNumber).sort((a, b) => a - b);
   const quantile = (fraction) => {

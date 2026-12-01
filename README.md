@@ -1,138 +1,170 @@
 # Plan Tracker
 
-Plan Tracker ayuda a agentes a registrar trabajos con hitos en ChatGPT Work y Codex. El servidor MCP conserva planes, actividades, estados, progreso e historial en SQLite; el panel MCP Apps permite seguir el plan activo, cambiar la vista a planes anteriores y ajustar preferencias.
+Plan Tracker is a persistent work-planning and progress-tracking product for AI agents. Its MCP server stores plans, activities, statuses, progress, and revision history in SQLite. An MCP Apps panel displays the selected plan and lets users browse plans from the same conversation.
 
-La marca usa `design/channel.svg` como recurso maestro. Los assets cuadrados SVG/PNG del plugin mantienen su geometría y color para el compositor y el icono de lista. El nombre visible es Plan Tracker; se mantienen el paquete `agent-plan-tracker`, el alias MCP y los URI técnicos existentes.
+The runtime, plugin, and skill are separate components. The runtime implements MCP tools, domain rules, SQLite persistence, and the panel resource. The plugin provides host metadata and product identity. The single source of the `track-agent-execution` skill tells agents when and how to keep a plan current. The runtime and plugin have independent versions.
 
-El runtime MCP y el panel comparten la versión **0.1.1** definida en `package.json`. El producto no ofrece un endpoint MCP público y el servidor no autentica usuarios ni autoriza herramientas; esta documentación no describe un servicio público listo para uso multiusuario.
+## Key Features
 
-Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para conocer los componentes, contratos y restricciones de seguridad.
+- Create, update, activate, list, and review plans through MCP tools.
+- Track root activities and one level of subactivities, with server-derived progress and status.
+- Preserve revision history, selection state, and idempotent writes in SQLite.
+- Keep Work and Codex conversations isolated using host-provided context metadata.
+- Display current or historical plans in an accessible MCP Apps panel.
+- Keep plan content in the language used by the user. The product interface and documentation use English.
 
-## Licencia y atribuciones
+## Screenshots
 
-Copyright 2026 Javier Linares Garcia. Identidad pública del desarrollador: **JLinG**.
+The following screenshots use a local simulated MCP Apps host and synthetic English-language plan data. They do not show a live account or production service.
 
-El código original de Plan Tracker se distribuye bajo Apache License 2.0 (`Apache-2.0`). Consulta el texto íntegro en [LICENSE](LICENSE). Las dependencias y demás componentes de terceros conservan sus licencias y atribuciones, recogidas en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+![Plan Tracker main panel](docs/screenshots/panel-main.png)
 
-La marca, el logotipo y la identidad gráfica propios de Plan Tracker tienen derechos reservados. Esta reserva incluye el icono Channel y sus variantes en `design/` y `plugin/assets/`. Mostrar o incorporar estos recursos en el panel, el plugin o el repositorio no los licencia bajo Apache-2.0. Su uso, modificación o redistribución requiere autorización del titular, salvo los usos permitidos por la ley aplicable o por la sección 6 de Apache License 2.0. Esta reserva se aplica a los recursos propios de marca y no altera los permisos otorgados por las licencias de terceros.
+![Plan Tracker settings and product links](docs/screenshots/panel-settings.png)
 
-## Componentes e integraciones
+![Plan Tracker settings in the light theme](docs/screenshots/panel-settings-light.png)
 
-| Componente | Función | Ubicación |
-| --- | --- | --- |
-| Runtime | Servidor MCP, dominio, persistencia SQLite y recurso del panel. | `src/` |
-| Plugin | Metadatos e identidad visual para el host; su versión es independiente de la del runtime. La asociación con la aplicación registrada se prepara durante el empaquetado. | `plugin/plugin.json`, `plugin/assets/`, `scripts/stage-plugin.mjs` |
-| Skill | Instrucciones para que un agente decida cuándo registrar hitos y cómo mantener el plan. No contiene el servidor MCP ni sustituye su configuración. | `plugin/skills/track-agent-execution/SKILL.md` |
-| Codex | Configura el listener local y, por separado, instala la skill en el ámbito del proyecto. | `.codex/config.toml`, `.agents/skills/` |
-| ChatGPT Work | Requiere una integración de host asociada al plugin y un servidor MCP alcanzable desde el host. Este repositorio no proporciona una URL pública. | Configuración del host |
+Regenerate the local screenshots from the repository root with a Chromium or Chrome executable:
 
-El runtime usa Node.js 24 o posterior y SQLite incluido en Node.js. Ambos listeners se limitan a loopback por defecto. Work alojado de forma remota no puede alcanzar directamente un listener local; las pruebas locales pueden usar un mecanismo de túnel compatible con el host. Codex local se conecta al listener habilitado en el equipo. Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para los límites de identidad y transporte.
+```sh
+node tests/browser/panel-visual.mjs /path/to/chromium --capture main
+node tests/browser/panel-visual.mjs /path/to/chromium --capture settings
+node tests/browser/panel-visual.mjs /path/to/chromium --capture settings --theme light
+```
 
-## Instalación y configuración
+The visual harness uses a local simulated MCP Apps host and the same synthetic English plan for both views. Host screenshots require the owner's account and are not generated by the local suite. Use only a disposable local runtime, a synthetic plan, and an authorized development connection; do not use real plans or expose the private preview.
 
-### Desarrollo local: instalación y compilación
+**ChatGPT Work screenshots:**
 
-Desde la raíz del checkout, con Node.js 24 o posterior y npm. El lockfile fija las dependencias; la compilación genera el servidor y el panel:
+1. Start the self-hosted runtime and connect the existing authorized Plan Tracker integration to it through a development MCP endpoint reachable by ChatGPT Work. Use the official [secure MCP tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for local development; this does not authorize access to the private preview.
+2. In ChatGPT Work, ask: `Create a synthetic English plan titled “Sample catalog review” with the objective “Verify the sample catalog” and one activity “Compare sample records”.`
+3. Open the Plan Tracker panel using the `plan_panel` tool. Capture the main panel, open **Settings**, and capture **About**.
 
-```powershell
+**Codex screenshots:**
+
+1. Enable the local Codex listener with `PLAN_TRACKER_CODEX_PILOT=1 npm start`, add the Codex MCP entry and install the single skill source as described under [Codex Integration](#codex-integration), then reload the Codex project.
+2. Ask: `Create a synthetic English plan titled “Sample catalog review” with the objective “Verify the sample catalog” and one activity “Compare sample records”.`
+3. Open the Plan Tracker panel using the `plan_panel` tool. Capture the main panel, open **Settings**, and capture **About**.
+
+Retain these host captures for review before adding them to the repository. ChatGPT connection setup depends on the owner's existing authorized integration; this README does not claim a public hosted endpoint or provide account-specific setup values.
+
+## Quick Start
+
+Requirements: Node.js 24 or later, npm, and a clean checkout. The lockfile pins the dependencies.
+
+```sh
 npm ci
 npm run build
 npm start
 ```
 
-| Variable de entorno | Valor predeterminado y efecto |
-| --- | --- |
-| `PLAN_TRACKER_PORT` | `8787`. Puerto de Work. Coordina cualquier cambio con el destino del túnel. |
-| `PLAN_TRACKER_CODEX_PILOT` | `0`. Usa `1` para habilitar la entrada Codex. |
-| `PLAN_TRACKER_CODEX_PORT` | `18787`. Debe diferir del puerto Work y de `8787`, reservado para el túnel. |
-| `PLAN_TRACKER_DB_PATH` | `data/plans.sqlite` en el arranque desde la compilación estándar. Usa una ruta absoluta al ejecutar una compilación preparada en otro directorio. |
-| `PLAN_TRACKER_DIAGNOSTICS` | Desactivado. Usa `1` para registrar herramienta, entrada, etiqueta de contexto, resultado y revisión cuando corresponda. |
+The default Work listener is `http://127.0.0.1:8787/mcp`. It binds to loopback and is available only to local clients. The server creates its SQLite database at `data/plans.sqlite` by default. Review the environment variables and security limits below before connecting a host.
 
-El servidor funciona sin `OPENAI_API_KEY`. Con `Ctrl+C` o `SIGTERM` se cierran los listeners, el transporte y SQLite. Si falla el arranque de un listener, el proceso libera los recursos abiertos. [Punto de entrada](src/server/main.ts)
+## Hosted Service
 
-### Artefactos locales y estado de distribución
+The hosted instance is a **private preview**. Authentication and per-user authorization have not been completed. Do not treat the preview as a public multi-user service, and do not expose the private MCP server to the Internet. Access is not offered by this repository.
 
-`npm pack --pack-destination dist` crea un archivo local según la lista `files`, pero `package.json` mantiene `private: true`: no es una publicación habilitada en npm. El generador del ZIP de runtime depende de una base aprobada que vive en `dist/`, directorio local ignorado por Git; no es una construcción pública reproducible desde un checkout limpio. No distribuyas esos artefactos como releases públicos.
+The service is not required for self-hosted use. ChatGPT Work requires an MCP endpoint reachable from the host; Codex can connect to a local listener. Do not use a public tunnel or shared endpoint unless its owner has explicitly configured and authorized it.
 
-`package.json` conserva `private: true` porque la publicación en npm está fuera del alcance actual. El perímetro candidato incluye README, arquitectura, metodología y resultados agregados de benchmarks revisados, scripts, skill y los recursos gráficos autorizados por el titular para la distribución del producto. Excluye documentación operativa privada, `dist/`, bases SQLite, manifiestos con metadatos de máquina, salidas crudas de CLI y evaluaciones sin sanitizar. La distribución pública aprobada se preparará en un repositorio GitHub nuevo. El historial privado se conserva en su repositorio de origen. Los destinos públicos para repositorio, documentación y benchmarks siguen pendientes.
+## Self-Hosted Installation
 
-### Recuperación tras un fallo de rollback
+From the repository root, install dependencies and build the runtime and panel:
 
-Si falla el rollback y la transacción sigue abierta, el servicio cierra ambas entradas. Revisa el error y, si están habilitados los diagnósticos, el evento `storage_rollback_failed`. Espera a que termine el cierre y confirma que el almacenamiento vuelve a estar disponible y que se resolvió cualquier fallo subyacente antes de arrancar con la misma configuración y base de datos.
+```sh
+npm ci
+npm run build
+npm start
+```
 
-Tras reiniciar, vuelve a conectar el cliente y consulta el plan, la selección y el historial confirmado que correspondan antes de reenviar una escritura de resultado incierto. Si ya se aplicó, da la operación por confirmada. Si procede repetir exactamente la solicitud original, conserva el mismo `operationId` y todos sus argumentos. Si al reconciliar necesitas cambiar la solicitud, usa las revisiones vigentes y un identificador nuevo.
+Configuration is supplied through environment variables:
 
-### ChatGPT Work
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PLAN_TRACKER_PORT` | `8787` | Loopback port for the Work listener. |
+| `PLAN_TRACKER_CODEX_PILOT` | `0` | Set to `1` to enable the separate Codex listener. |
+| `PLAN_TRACKER_CODEX_PORT` | `18787` | Loopback port for Codex; it must differ from the Work port. |
+| `PLAN_TRACKER_DB_PATH` | `data/plans.sqlite` | SQLite database path. |
+| `PLAN_TRACKER_DIAGNOSTICS` | `0` | Set to `1` to emit sanitized operational diagnostics. |
 
-La integración requiere un plugin registrado y una conexión MCP admitida por el host. La instancia debe ser alcanzable desde ChatGPT Work; el listener local no es un endpoint público. Para desarrollo local se puede emplear un túnel compatible con el host, siguiendo la [guía oficial de Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). El repositorio no distribuye credenciales, IDs registrados ni un endpoint compartido.
+Both listeners bind to IPv4 loopback. Enabling a listener does not add user authentication. Keep it local or place it behind an independently reviewed access-control boundary. `Ctrl+C` and `SIGTERM` close the listeners and database.
 
-### Codex Desktop y CLI
+The npm package is marked `private: true`; publishing to npm is outside the distribution scope. `npm pack` is not a supported public distribution procedure. The runtime ZIP script also requires a separately prepared staging base under the ignored `dist/` directory.
 
-Antes de arrancar, configura `PLAN_TRACKER_CODEX_PILOT=1` para habilitar el listener Codex. En la configuración del proyecto, añade la conexión local y copia la [skill](plugin/skills/track-agent-execution/SKILL.md) a `.agents/skills/track-agent-execution/SKILL.md`. Ajusta la URL si configuras otro puerto.
+## ChatGPT Integration
+
+ChatGPT Work uses the Work MCP entry and the `openai/session` metadata to isolate conversation state. The host must be able to reach the MCP server. A local listener is not directly reachable from hosted ChatGPT Work; for development, use a supported secure MCP tunnel according to the [official tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). This repository does not provide a shared public endpoint, registered plugin credentials, or account identifiers.
+
+The plugin manifest and its registered identity are host-specific. Plugin distribution and MCP server availability are separate: installing plugin metadata does not host the runtime.
+
+## Codex Integration
+
+Enable the Codex listener before starting the server:
+
+```sh
+PLAN_TRACKER_CODEX_PILOT=1 npm start
+```
+
+Add the following MCP server entry to the project configuration supported by the installed Codex client:
 
 ```toml
 [mcp_servers.agent_plan_tracker]
 url = "http://127.0.0.1:18787/codex/mcp"
 ```
 
-En CLI también se puede aplicar la URL por invocación con `-c`. En Codex, `threadId` debe ser Unicode válido, no vacío ni compuesto solo de espacios, con un máximo de 1024 unidades UTF-16. La presencia simultánea de `openai/session` se rechaza. `sessionId` queda fuera de la identidad.
+Install the single skill source at `plugin/skills/track-agent-execution/SKILL.md` into the consumer's project skill directory, such as `.agents/skills/track-agent-execution/SKILL.md`. Keep the skill instructions and MCP server configuration separate: the skill guides agent behavior; the MCP connection provides the tools.
 
-## Uso
+Codex context is derived from `_meta.threadId`. The identifier must be non-empty Unicode text, contain a non-whitespace character, and fit within 1,024 UTF-16 code units. Supplying `openai/session` at the same time is rejected. `sessionId` is not part of context identity.
 
-Una solicitud de ejecución con hitos verificables puede activar la skill de forma natural, incluso si el entregable es textual. Las preguntas sencillas y las propuestas de trabajo futuro quedan fuera del seguimiento. El agente busca primero el plan existente, abre el panel al iniciar un seguimiento nuevo y registra el progreso real. En Codex evita duplicar el seguimiento en `update_plan`.
+## Usage Examples
 
-En **Configuración → Acerca de** se muestran la marca, la versión del panel (la del runtime en `package.json`) y los enlaces públicos a repositorio, documentación y benchmarks. Cuando el host MCP Apps admite apertura externa, el panel le delega la apertura de estos enlaces.
+Use the MCP tools to create and maintain a plan. The examples below show the shape of calls; use the latest returned revision and identifiers in subsequent requests.
 
-Consulta la [arquitectura y los contratos](ARCHITECTURE.md) para integrar un cliente MCP.
-
-## Operación
-
-Antes de actualizar una instancia operativa, toma un respaldo consistente con la API de backup de SQLite. Adapta la ruta a la base configurada y usa un archivo de destino nuevo.
-
-```powershell
-node --input-type=module -e 'import { DatabaseSync, backup } from "node:sqlite"; const db = new DatabaseSync(process.argv[1], { readOnly: true }); try { await backup(db, process.argv[2]); } finally { db.close(); }' 'data/plans.sqlite' ('data/plans-before-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.sqlite')
+```text
+plan_get({})
+plan_create({ title, objective, activities })
+plan_update({ expectedRevision, operationId, changes })
+plan_history({ planId, limit })
 ```
 
-Comprueba integridad, claves foráneas, versión de esquema e inventario antes y después de actualizar. Conserva la compilación anterior y el respaldo previo a cualquier migración. Para revertir solo la habilitación de Codex, arranca con `PLAN_TRACKER_CODEX_PILOT=0` y conserva la ruta SQLite, el puerto Work y el túnel. [Migraciones](src/storage/migrations.ts)
+The skill is intended for work with meaningful milestones or verification steps. It reuses a matching plan, records actual progress, and avoids duplicating Codex tracking in `update_plan`. Plan titles, objectives, descriptions, activities, and blocker or deferral reasons remain in the user's language unless the user asks for another language.
 
-## Desarrollo y pruebas
+In **Settings → About**, the panel shows the product identity, runtime panel version, and links to the repository, documentation, and benchmarks. If the host advertises external-link support, the panel delegates link opening to it; ordinary links remain available as a fallback.
 
-```powershell
+## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries, MCP contracts, context isolation, and persistence behavior.
+
+The runtime uses Node.js 24 or later and Node's built-in SQLite API. One process hosts separate IPv4 loopback listeners for Work and Codex. Both share domain rules, SQLite storage, and the MCP Apps panel resource while resolving host context independently. The server is authoritative for activity state and progress; browsing an earlier plan in the panel does not activate it.
+
+## Benchmarks
+
+See [BENCHMARKS.md](BENCHMARKS.md) for methodology, machine and runtime conditions, retained favorable and unfavorable results, and limitations. Results describe measured local synthetic workloads; they do not guarantee performance on a user's machine or in a real host. Some AI integration measurements remain pending and are labeled as such.
+
+Run benchmarks only by following the documented commands and preserve their generated files under ignored `dist/` paths. Do not present unexecuted or pending measurements as results.
+
+## Security
+
+The runtime does not authenticate individual users or authorize tools per user. Work and Codex context separation prevents accidental context mixing; it is not user authentication. Both listeners bind to loopback by default. Do not expose them directly to a network or offer the hosted preview as a public service until the outstanding authentication and authorization work is completed and reviewed.
+
+Report suspected vulnerabilities privately to the product owner rather than including sensitive details in a public issue.
+
+## License
+
+Copyright 2026 Javier Linares Garcia. Developer identity: **JLinG**.
+
+Original Plan Tracker software is licensed under Apache License 2.0; see [LICENSE](LICENSE). Third-party components retain their own license terms and attribution; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The Plan Tracker brand, logo, and original visual identity, including the Channel icon and its variants, are reserved by their owner and are not licensed under Apache-2.0. This reservation does not change permissions granted by third-party licenses.
+
+## Development and Tests
+
+```sh
 npm ci
 npm run build
 npm test
 ```
 
-La suite visual requiere Chromium o Chrome. El ejecutor acepta la ruta del navegador como primer argumento o mediante `CHROMIUM_PATH`:
+The Node suite covers domain, MCP, transport, and SQLite behavior using synthetic data and disposable storage. The browser suite requires Chromium or Chrome and exercises the panel in a simulated MCP Apps host:
 
-```powershell
-$env:CHROMIUM_PATH = 'ruta/al/ejecutable-de-Chromium'
-node tests/browser/panel-visual.mjs
+```sh
+CHROMIUM_PATH=/path/to/chromium node tests/browser/panel-visual.mjs
 ```
-
-`npm test` compila y descubre recursivamente las suites Node. Las reglas puras están en `tests/unit/domain/`; MCP, transporte y persistencia están en `tests/integration/`; las interacciones visibles están en `tests/browser/`. El host de panel simula el iframe y el puente MCP Apps, y utiliza datos sintéticos; no representa un host real. La suite de navegador necesita la compilación y Chromium. Las configuraciones `tsconfig.json` y `tsconfig.ui.json` separan emisión de servidor/pruebas y validación de tipos de la interfaz. Para verificaciones manuales, usa puertos libres y una SQLite desechable mediante `PLAN_TRACKER_DB_PATH`.
-
-[Pruebas de dominio](tests/unit/domain/activity-updates.test.ts) · [Contrato MCP](tests/integration/server/mcp.test.ts) · [Transporte](tests/integration/server/transport.test.ts) · [SQLite](tests/integration/storage/sqlite.test.ts) · [Host simulado](tests/browser/panel-host.html) · [Ejecutor visual](tests/browser/panel-visual.mjs)
-
-La suite del producto usa fixtures locales sintéticos. Las comprobaciones de los archivos operativos se ejecutan por separado desde el repositorio privado.
-
-La instalación reproducible se apoya en el lockfile. El override de Zod hace que `@openai/mcp-extensions` use la misma versión 4.6.6 fijada por el producto. [Dependencias](package.json) · [Lockfile](package-lock.json)
-
-## Roadmap
-
-| Etapa | Estado |
-| --- | --- |
-| 1–7. Etapas previas | Completadas. |
-| 8.1 Diagnóstico técnico integral | Completada. |
-| 8.2 Remediación técnica | Cerrada. |
-| 8.3 Optimización de la skill | Cerrada. La skill fuente se conserva en `plugin/skills/track-agent-execution/SKILL.md`. |
-| 8.4 Consolidación documental | Línea base documental y versionado consolidados. |
-| 8.5 Benchmarks del software | Completada, incluido el cierre operativo. [Metodología y comandos](BENCHMARKS.md). |
-| 8.6 Benchmarks de integración con IA | Aplazada por restricciones presupuestarias. Se conserva la matriz CLI reducida ejecutada, sus datos, scripts, limitaciones y validaciones pendientes para publicación futura. [Protocolo y resultados](BENCHMARKS.md). |
-| 8.7 Calidad de código, refactorización y validación final | Completada y aceptada por el responsable de arquitectura. |
-| 9. Validación de despliegue | Bloqueada para cierre operativo. No representa una preparación para servicio público. |
-| 10. Auditoría del despliegue y regresión | Aceptada formalmente; regresión 10.2 y siete escenarios de integración/aislamiento 10.3 ejecutados. |
-| 11. Autenticación y seguridad de acceso | Aplazada. No se ha implementado autenticación de usuario ni autorización por herramienta; el servicio no está preparado para ofrecer acceso público multiusuario. |
-| 12. Preparación de publicación | 12.1 completada. 12.2 bloqueada únicamente por confirmar destinos públicos para sus enlaces. 12.3 completada. 12.4 en ejecución. |
-
-Las instrucciones permanentes para contribuciones están en [AGENTS.md](AGENTS.md).

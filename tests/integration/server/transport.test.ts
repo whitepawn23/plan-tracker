@@ -1,4 +1,4 @@
-/** Pruebas de listeners, límites HTTP, arranque parcial y cierre local ordenado. */
+/** Tests for listeners, HTTP limits, partial startup, and orderly local shutdown. */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
@@ -12,7 +12,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { createInput, lookupOutput, planSchema } from "../../../src/domain/contracts.js";
 import { defaultWorkPort, maxRequestBodySize, startHttpServer } from "../../../src/server/http.js";
 
-/** Ocupa un puerto asignado por el sistema para verificar recuperación del arranque. */
+/** Occupies a system-assigned port to verify startup recovery. */
 async function occupy(port = 0) {
   const socket = createServer().listen(port, "127.0.0.1");
   await once(socket, "listening");
@@ -21,7 +21,7 @@ async function occupy(port = 0) {
   return { socket, port: address.port };
 }
 
-/** Libera el listener auxiliar usado como conflicto de bind. */
+/** Releases the auxiliary listener used to create a bind conflict. */
 function release(server: Server) {
   return new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 }
@@ -59,10 +59,10 @@ test("restarts the production entry point with both loopback listeners and drain
   const codex = await occupy();
   await Promise.all([release(work.socket), release(codex.socket)]);
 
-  /** Inicia el punto de entrada real en un proceso hijo con DB y puertos temporales. */
+  /** Starts the real entry point in a child process with a temporary database and ports. */
   async function launch() {
     const main = new URL("../../../src/server/main.js", import.meta.url);
-    // Activa la señal de producción mediante IPC en Windows, donde child.kill termina abruptamente.
+    // Signals production shutdown through IPC on Windows, where child.kill exits abruptly.
     const script = `await import(${JSON.stringify(main.href)});
       process.once("message", () => { process.emit("SIGINT"); process.disconnect(); });`;
     const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
@@ -96,7 +96,7 @@ test("restarts the production entry point with both loopback listeners and drain
     };
   }
 
-  /** Conecta clientes a ambas entradas y garantiza su cierre aunque falle el caso. */
+  /** Connects clients to both endpoints and ensures they close even if the case fails. */
   async function useClients(urls: string[], work: (clients: Client[]) => Promise<void>) {
     const clients = urls.map(() => new Client({ name: "process-transport-test", version: "1.0.0" }));
     try {
@@ -149,7 +149,7 @@ test("accepts the largest plan and enforces the MCP body budget", { timeout: 200
     JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args, _meta: meta } });
   const post = (body: string, url = server.workUrl) => fetch(url, { method: "POST", headers, body });
 
-  /** Extrae el objeto JSON-RPC de una respuesta HTTP de prueba. */
+  /** Extracts the JSON-RPC object from a test HTTP response. */
   async function rpcBody(response: Response) {
     const text = await response.text();
     const data = response.headers.get("content-type")?.includes("text/event-stream")
@@ -163,18 +163,18 @@ test("accepts the largest plan and enforces the MCP body budget", { timeout: 200
   const lookupResult = async (response: Response) => lookupOutput.parse((await rpcBody(response)).result?.structuredContent).result;
 
   const details = {
-    title: "Actividad ficticia",
-    description: "Describe el objetivo y el alcance de esta actividad ficticia. ".repeat(4).trim(),
+    title: "Synthetic activity",
+    description: "Describe the objective and scope of this synthetic activity. ".repeat(4).trim(),
   };
   const hierarchy = (activity: typeof details) => Array.from({ length: 20 }, () => ({
     ...activity, subactivities: Array.from({ length: 20 }, () => activity),
   }));
   const representative = {
-    title: "Plan ficticio", description: "Validar un lote ficticio", objective: "Verificar datos sintéticos",
+    title: "Synthetic plan", description: "Validate a synthetic batch", objective: "Verify synthetic data",
     operationId: "diagnostic-valid-plan", activities: hierarchy(details),
   };
   const representativeBody = encode("plan_create", representative, { "openai/session": "diagnostic" });
-  assert.equal(Buffer.byteLength(representativeBody), 124_552);
+  assert.equal(Buffer.byteLength(representativeBody), 122_869);
   const representativeResponse = await post(representativeBody);
   assert.equal(representativeResponse.status, 200);
   assert.equal((await planResult(representativeResponse)).activities.length, 420);
@@ -218,7 +218,7 @@ test("closes oversized uploads without waiting for the remaining body and releas
   const server = await startHttpServer("", { workPort: 0, log: (line) => diagnostics.push(line) });
   t.after(() => server.close());
 
-  /** Ejecuta una carga fragmentada y recoge el cierre HTTP del transporte. */
+  /** Sends a chunked upload and captures the transport HTTP closure. */
   async function upload(write: (socket: ReturnType<typeof connect>) => void) {
     const socket = connect(Number(server.workUrl.port), "127.0.0.1");
     socket.setTimeout(2500, () => socket.destroy(new Error("Server did not close the upload")));
@@ -244,7 +244,7 @@ test("closes oversized uploads without waiting for the remaining body and releas
     socket.write(headers + "Transfer-Encoding: chunked\r\n\r\n");
     socket.write(`${oversized.toString(16)}\r\n`);
     socket.write(Buffer.alloc(oversized, 32));
-    // Deja la solicitud incompleta para comprobar que el handler deja de leer al alcanzar el límite.
+    // Leaves the request incomplete to verify that the handler stops reading at the limit.
   });
   for (const response of [length, chunked]) {
     assert.match(response, /^HTTP\/1\.1 413 /);

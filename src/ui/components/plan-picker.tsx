@@ -1,33 +1,33 @@
-/** Selector accesible que cambia la vista del panel sin activar otro plan. */
+/** Accessible selector that changes the panel view without activating another plan. */
 import { useEffect, useRef, useState } from "react";
 import type { LookupOutput } from "../../domain/contracts.js";
 
-/** Resumen de navegación entregado por el contrato MCP del panel. */
+/** Navigation summary returned by the panel MCP contract. */
 export type NavigationPlan = NonNullable<LookupOutput["navigation"]>["plans"][number];
 
-/** Propiedades controladas por el panel que posee la selección de vista. */
+/** Properties controlled by the panel that owns the view selection. */
 export interface PlanPickerProps {
-  /** Opciones visibles en la conversación actual. */
+  /** Options visible in the current conversation. */
   options: NavigationPlan[];
-  /** Plan mostrado; puede no ser el plan activo. */
+  /** Displayed plan; it may not be the active plan. */
   selected?: NavigationPlan;
-  /** Solicita mostrar la opción indicada sin activarla. */
+  /** Requests that the given option be displayed without activating it. */
   onSelect: (id: string) => void;
 }
 
-/** Renderiza un listbox con navegación por teclado, foco y cierre externo. */
+/** Renders a listbox with keyboard navigation, focus, and outside dismissal. */
 export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  /** Enfoca la opción seleccionada y posee un listener global solo mientras está abierto. */
+  /** Focuses the selected option and owns a global listener only while open. */
   useEffect(() => {
     if (!open) return;
     (list.current?.querySelector<HTMLElement>('[aria-selected="true"]') ??
       list.current?.querySelector<HTMLElement>('[role="option"]'))?.focus();
-    /** Cierra el selector si el puntero se usa fuera de su región. */
+    /** Closes the selector when the pointer is used outside its region. */
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !picker.current?.contains(event.target)) setOpen(false);
     }
@@ -35,18 +35,18 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
 
-  /** Cierra el listbox y devuelve el foco al botón que lo abrió. */
+  /** Closes the listbox and returns focus to the button that opened it. */
   function close() {
     setOpen(false);
     trigger.current?.focus();
   }
 
-  /** Presenta el título, la descripción y la marca de plan activo. */
+  /** Presents the title, description, and active-plan marker. */
   function details(option: NavigationPlan) {
     return <span className="picker-details">
       <span className="picker-title">{option.title}</span>
       {option.description && <span className="picker-description">{option.description}</span>}
-      {option.active && <span className="picker-active">Activo</span>}
+      {option.active && <span className="picker-active">Active</span>}
     </span>;
   }
 
@@ -59,7 +59,7 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
       close();
     }
   }}>
-    <span id="conversation-plans-label">Planes de esta conversación ({options.length})</span>
+    <span id="conversation-plans-label">Plans in this conversation ({options.length})</span>
     <button type="button" id="conversation-plans" className="picker-trigger" ref={trigger}
       aria-labelledby="conversation-plans-label conversation-plan-value" aria-haspopup="listbox"
       aria-expanded={open} aria-controls={open ? "conversation-plan-options" : undefined}
@@ -69,7 +69,7 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
           setOpen(true);
         }
       }}>
-      <span id="conversation-plan-value">{selected ? details(selected) : "Selecciona un plan"}</span>
+      <span id="conversation-plan-value">{selected ? details(selected) : "Select a plan"}</span>
       <span className="picker-chevron" aria-hidden="true" />
     </button>
     {open && <div id="conversation-plan-options" className="picker-options" role="listbox"
@@ -95,6 +95,6 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
           }
         }}>{details(option)}</div>)}
     </div>}
-    {selected && !selected.active && <p>Consultando un plan anterior</p>}
+    {selected && !selected.active && <p>Viewing a previous plan</p>}
   </div>;
 }

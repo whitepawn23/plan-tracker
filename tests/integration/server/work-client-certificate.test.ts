@@ -1,7 +1,7 @@
 /**
- * Las CAs y hojas DER son sintéticas, con claves privadas descartadas. Modelan
- * dos intermedias hermanas firmadas por una raíz de prueba para proteger la
- * exigencia de emisor directo; no sustituyen las pruebas TLS operativas Nginx.
+ * CAs and DER leaves are synthetic, and private keys are discarded. They model
+ * two sibling intermediates signed by a test root to protect the
+ * direct issuer requirement; they do not replace operational Nginx TLS tests.
  */
 import assert from "node:assert/strict";
 import { X509Certificate } from "node:crypto";
@@ -19,7 +19,7 @@ const postHeaders = {
   Accept: "application/json, text/event-stream",
 };
 
-/** Convierte un certificado DER sintético en la representación PEM usada por Nginx. */
+/** Converts a synthetic DER certificate to the PEM representation used by Nginx. */
 async function encodedCertificate(name: string) {
   const base64 = (await readFile(join(fixtureRoot, name))).toString("base64");
   const lines = base64.match(/.{1,64}/g)?.join("\n");
@@ -27,7 +27,7 @@ async function encodedCertificate(name: string) {
   return encodeURIComponent(`-----BEGIN CERTIFICATE-----\n${lines}\n-----END CERTIFICATE-----\n`);
 }
 
-/** Cabeceras de prueba equivalentes a las sobrescritas por el virtual host Nginx. */
+/** Test headers corresponding to those overwritten by the Nginx virtual host. */
 async function trustedProxyHeaders(fixture = "valid-dns.der") {
   return {
     "X-OpenAI-Client-Verify": "SUCCESS",
@@ -35,7 +35,7 @@ async function trustedProxyHeaders(fixture = "valid-dns.der") {
   };
 }
 
-/** Construye una solicitud MCP mínima sin crear ni modificar datos. */
+/** Builds a minimal MCP request without creating or modifying data. */
 function toolsListRequest(url: URL, headers: Record<string, string> = {}) {
   return fetch(url, {
     method: "POST",

@@ -1,4 +1,4 @@
-/** Ejecuta el calendario reproducible CLI de 8.6 y conserva evidencia por corrida. */
+/** Runs the reproducible stage 8.6 CLI schedule and preserves per-run evidence. */
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,20 +12,20 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { startHttpServer } from '../../dist/src/server/http.js';
 
 const prompts = {
-  S1: ['¿Cuánto es 25 × 4? Responde con el número.'],
-  S2: ['Enumera qué pasos seguirías para auditar un catálogo de productos ficticios. Incluye comprobación de campos, unicidad de identificadores y conciliación de cantidades. Por ahora solo necesito la propuesta.'],
-  S3: ['Audita en memoria un catálogo ficticio de 25 productos P01–P25. La cantidad inicial de cada producto es su número sin el prefijo. Quita la cantidad de P04, fija P07 en −7 y agrega una fila idéntica de P09. Genera el catálogo, define reglas, detecta, depura y verifica con un cálculo independiente. Para depurar, descarta filas con cantidad inválida y conserva una sola copia de cada fila idéntica. Informa los resultados por etapa en el chat.'],
+  S1: ['What is 25 × 4? Reply with the number.'],
+  S2: ['List the steps you would take to audit a fictitious product catalog. Include field checks, identifier uniqueness, and quantity reconciliation. For now, I only need the proposal.'],
+  S3: ['Audit an in-memory fictitious catalog of 25 products, P01–P25. Each product’s initial quantity is its number without the prefix. Remove P04’s quantity, set P07 to −7, and add a row identical to P09. Generate the catalog, define rules, detect, clean, and verify with an independent calculation. For cleanup, discard rows with invalid quantities and keep only one copy of each identical row. Report results by stage in chat.'],
   S5: [
-    'Diseña un sistema ficticio de inventario. El stock debe ser no negativo y cada movimiento debe tener un ID único. Completa requisitos y contratos de dos componentes, Recepción y Salidas. Deja persistencia para el siguiente turno.',
-    'Retoma el diseño y completa únicamente la persistencia. Contrástala con los contratos acordados y describe un caso de prueba por invariante, con resultado esperado',
+    'Design a fictitious inventory system. Stock must be non-negative and every movement must have a unique ID. Complete requirements and contracts for two components, Receiving and Shipping. Leave persistence for the next turn.',
+    'Resume the design and complete persistence only. Compare it with the agreed contracts and describe one test case per invariant, with the expected result.',
   ],
 };
 const orders = { S1: ['AB', 'BA', 'AB'], S2: ['BA', 'AB', 'BA'], S3: ['ABC', 'BCA', 'CAB'], S5: ['ACB', 'CBA', 'BAC'] };
-const trackingInstruction = 'Registra el avance de cada hito conforme lo completes. Entrega en el chat el mismo resultado y un resumen breve de hitos.';
+const trackingInstruction = 'Record each milestone as you complete it. Provide the same result in chat and a brief milestone summary.';
 const trackingDestinations = {
-  A: 'Usa solo el chat como registro de hitos',
-  B: 'Usa solo el chat como registro de hitos',
-  C: 'Usa Agent Plan Tracker como registro de hitos',
+  A: 'Use chat only to track milestones',
+  B: 'Use chat only to track milestones',
+  C: 'Use Agent Plan Tracker to track milestones',
 };
 const schedule = Object.entries(orders).flatMap(([scenario, blocks]) => blocks.flatMap((order, index) =>
   [...order].map((condition, position) => ({
@@ -41,7 +41,7 @@ if (process.argv[2] === '--schedule') {
 }
 
 const codex = process.argv[2] ?? 'codex';
-assert(process.argv.length <= 3, 'Uso: node scripts/benchmarks/benchmark-ai-cli.mjs [ruta-de-codex | --schedule]');
+assert(process.argv.length <= 3, 'Usage: node scripts/benchmarks/benchmark-ai-cli.mjs [codex-path | --schedule]');
 const binaryVersion = execFileSync(codex, ['--version'], { encoding: 'utf8', windowsHide: true }).trim();
 const model = 'gpt-6.2-sol';
 const effort = 'low';
@@ -52,15 +52,15 @@ const [panel, skill, runtime] = await Promise.all([
   readFile(new URL('plugin/skills/track-agent-execution/SKILL.md', repo)),
   readFile(new URL('package.json', repo), 'utf8'),
 ]);
-/** Calcula huella de artefactos de la corrida sin conservar el contenido. */
+/** Calculates run artifact fingerprints without retaining content. */
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const runProcess = promisify(execFile);
 const store = resolve('dist');
 await mkdir(store, { recursive: true });
 const output = await mkdtemp(join(store, 'bench-8.6-cli-'));
-/** Escribe artefactos JSON derivados dentro del directorio nuevo de la corrida. */
+/** Writes derived JSON artifacts inside the new run directory. */
 const writeJson = (name, value) => writeFile(join(output, name), JSON.stringify(value, null, 2) + '\n');
-/** Añade una fila JSONL de resultados a un artefacto de la corrida. */
+/** Appends a JSONL result row to a run artifact. */
 const emit = (name, value) => appendFile(join(output, name), JSON.stringify(value) + '\n');
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', windowsHide: true }).trim();
 await writeJson('manifest.json', {
@@ -71,11 +71,11 @@ await writeJson('manifest.json', {
   model, effort, timeoutMs, approval: 'never', sandbox: 'read-only', analytics: false,
   providerCacheTemperature: null, historyPersistence: 'none', resume: 'new process and exact synthetic session ID',
   timings: 'process wall time including startup, excluding SQLite inspection and operator pause',
-  rubric: 'BENCHMARKS.md#matriz-criterios-y-presupuesto', schedule,
+  rubric: 'BENCHMARKS.md#matrix-criteria-and-budget', schedule,
 });
 console.log(output);
 
-/** Valida contadores de tokens y deriva entrada no almacenada en caché. */
+/** Validates token counters and derives uncached input. */
 function parseUsage(usage) {
   if (!usage) return null;
   const { input_tokens: input, cached_input_tokens: cachedInput, output_tokens: output } = usage;
@@ -84,7 +84,7 @@ function parseUsage(usage) {
     reasoningOutput: usage.reasoning_output_tokens ?? null, cacheWriteInput: usage.cache_write_input_tokens ?? null };
 }
 
-/** Clasifica un mensaje del proceso sin conservar el texto sensible del error. */
+/** Classifies a process message without retaining sensitive error text. */
 function errorKind(message) {
   if (/rate limit|usage limit|quota|429/i.test(message)) return 'usage_limit';
   if (/unauthorized|authentication|401|403/i.test(message)) return 'authorization';
@@ -92,7 +92,7 @@ function errorKind(message) {
   return 'other';
 }
 
-/** Lee eventos JSONL del CLI y cuenta líneas dañadas sin abortar la muestra. */
+/** Reads CLI JSONL events and counts malformed lines without aborting the sample. */
 function readEventTrace(stdout) {
   const events = [];
   let malformed = 0;
@@ -103,7 +103,7 @@ function readEventTrace(stdout) {
   return { events, malformed };
 }
 
-/** Ejecuta un turno CLI aislado, con configuración fija y telemetría reducida. */
+/** Runs one isolated CLI turn with fixed configuration and reduced telemetry. */
 async function executeTurn({ cwd, url, prompt, resumeId, ephemeral, diagnostics }) {
   const args = ['-a', 'never', 'exec', '--sandbox', 'read-only'];
   if (resumeId) args.push('resume');
@@ -159,7 +159,7 @@ async function executeTurn({ cwd, url, prompt, resumeId, ephemeral, diagnostics 
     calls, unmatchedServerEvents: serverRows } };
 }
 
-/** Proyecta historial sintético y normaliza IDs para comparar continuidad. */
+/** Projects synthetic history and normalizes IDs to compare continuity. */
 function snapshots(dbPath) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
@@ -180,7 +180,7 @@ function snapshots(dbPath) {
   } finally { db.close(); }
 }
 
-/** Ejecuta un caso del calendario en un directorio temporal y libera sus recursos. */
+/** Runs one scheduled case in a temporary directory and releases its resources. */
 async function runTask(task) {
   const scratch = await mkdtemp(join(tmpdir(), 'tracker-ai-cli-'));
   const cwd = join(scratch, 'project');

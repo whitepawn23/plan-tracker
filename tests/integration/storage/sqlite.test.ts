@@ -1,7 +1,7 @@
 /**
- * Integración de SQLite con archivos temporales, contextos ficticios y clientes
- * MCP locales. Cubre migración, historial, transacciones, idempotencia,
- * paginación, contención y recuperación después de reinicio.
+ * SQLite integration tests with temporary files, synthetic contexts, and local
+ * MCP clients. Covers migrations, history, transactions, idempotency,
+ * pagination, contention, and recovery after restart.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -20,14 +20,14 @@ import { startHttpServer } from "../../../src/server/http.js";
 import { SqlitePlanPersistence } from "../../../src/storage/sqlite.js";
 import { migrations } from "../../../src/storage/migrations.js";
 
-/** Crea una base descartable y registra la limpieza incluso tras fallos. */
+/** Creates a disposable database and registers cleanup even after failures. */
 async function databasePath(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "agent-plan-tracker-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return join(dir, "plans.sqlite");
 }
 
-/** Conecta un servidor y cliente locales a una base aislada del caso. */
+/** Connects a local server and client to a case-isolated database. */
 async function start(path: string) {
   const server = await startHttpServer("<html></html>", { dbPath: path, workPort: 0 });
   const client = new Client({ name: "sqlite-test", version: "1.0.0" });
@@ -46,13 +46,13 @@ async function start(path: string) {
   };
 }
 
-/** Solicitud de creación sintética reutilizada por escenarios de persistencia. */
+/** Synthetic creation request reused by persistence scenarios. */
 const creation = {
   operationId: "create-synthetic-plan",
-  title: "Plan de prueba",
-  description: "Detectar discrepancias en el catálogo de muestra.",
-  objective: "Verificar un catálogo ficticio",
-  activities: [{ title: "Inspeccionar", description: "Detectar fichas ficticias con faltantes." }],
+  title: "Test plan",
+  description: "Detect discrepancies in the sample catalog.",
+  objective: "Verify a synthetic catalog",
+  activities: [{ title: "Inspect", description: "Find missing fields in synthetic records." }],
 };
 
 test("isolates Codex threads and historical Work contexts on a shared database across restart", async (t) => {
@@ -79,7 +79,7 @@ test("isolates Codex threads and historical Work contexts on a shared database a
   const digest = (value: string) => createHmac("sha256", secret).update(value).digest("hex");
   assert.deepEqual(before.contexts, [digest(threadId)]);
 
-  /** Inicia variante Work-only o Work/Codex sobre la misma base descartable. */
+  /** Starts a Work-only or Work/Codex variant using the same disposable database. */
   async function open(pilot: boolean) {
     const server = await startHttpServer("<html></html>", { dbPath: path, workPort: 0, codexPort: pilot ? 0 : undefined });
     const clients: Client[] = [];
@@ -207,8 +207,8 @@ test("migrates v1 associations to active plans and preserves historical rows acr
   const secret = "42".repeat(32);
   const now = new Date().toISOString();
   const plan = planSchema.parse({
-    planId: randomUUID(), title: "Histórico", objective: "Validar una migración ficticia.",
-    activities: [{ activityId: randomUUID(), position: 1, title: "Actividad histórica", status: "pending" }],
+    planId: randomUUID(), title: "Historical", objective: "Validate a synthetic migration.",
+    activities: [{ activityId: randomUUID(), position: 1, title: "Historical activity", status: "pending" }],
     createdAt: now, updatedAt: now, revision: 1, progressPercent: 0, currentActivityId: null,
   });
   const signature = JSON.stringify(["create", context, {
@@ -269,18 +269,18 @@ test("requires new descriptions, reads legacy descriptions and records edits wit
   });
 
   const tooLong = "x".repeat(1001);
-  const initialDescription = "Revisar el alcance ficticio de las fichas.";
+  const initialDescription = "Review the synthetic record scope.";
   assert.equal((await server.call("plan_create", {
-    ...creation, activities: [{ title: "Inválida", description: tooLong }],
+    ...creation, activities: [{ title: "Invalid", description: tooLong }],
   })).isError, true);
   for (const description of [undefined, " "]) {
     assert.equal((await server.call("plan_create", {
-      ...creation, activities: [{ title: "Inválida", description }],
+      ...creation, activities: [{ title: "Invalid", description }],
     })).isError, true);
   }
   await server.close();
   const persistence = new SqlitePlanPersistence(path);
-  const legacyActivities = [{ title: "Primera", description: initialDescription }, { title: "Segunda" }];
+  const legacyActivities = [{ title: "First", description: initialDescription }, { title: "Second" }];
   const now = new Date().toISOString();
   const legacyPlan = planSchema.parse({
     title: creation.title, objective: creation.objective,
@@ -314,7 +314,7 @@ test("requires new descriptions, reads legacy descriptions and records edits wit
   const describe = (activityId: string, description: string | null) => ({
     type: "set_activity_description", activityId, description,
   });
-  const add = { type: "add_activity", title: "Tercera", description: "x".repeat(1000) };
+  const add = { type: "add_activity", title: "Third", description: "x".repeat(1000) };
   const addRequest = update(1, [add, { type: "set_status", activityId: first.activityId, status: "in_progress" }]);
   for (const description of [undefined, " ", tooLong]) {
     assert.equal((await server.call("plan_update", update(1, [{ ...add, description }]))).isError, true);
@@ -324,11 +324,11 @@ test("requires new descriptions, reads legacy descriptions and records edits wit
     activityId: grown.activities[2].activityId, position: 3, status: "pending",
   });
   assert.equal((await server.call("plan_update", update(2, [describe(first.activityId, tooLong)]))).isError, true);
-  const changed = update(2, [describe(first.activityId, "Alcance revisado."), describe(second.activityId, "Alcance nuevo.")]);
+  const changed = update(2, [describe(first.activityId, "Revised scope."), describe(second.activityId, "New scope.")]);
   const described = planSchema.parse((await server.call("plan_update", changed)).structuredContent?.plan);
-  assert.deepEqual(described.activities[0], { ...grown.activities[0], description: "Alcance revisado." });
-  assert.deepEqual(described.activities[1], { ...grown.activities[1], description: "Alcance nuevo." });
-  const rejected = update(3, [describe(first.activityId, null), describe(randomUUID(), "Actividad ausente.")]);
+  assert.deepEqual(described.activities[0], { ...grown.activities[0], description: "Revised scope." });
+  assert.deepEqual(described.activities[1], { ...grown.activities[1], description: "New scope." });
+  const rejected = update(3, [describe(first.activityId, null), describe(randomUUID(), "Missing activity.")]);
   assert.equal((await server.call("plan_update", rejected)).structuredContent?.code, "activity_not_found");
   assert.deepEqual((await server.call("plan_get", { planId })).structuredContent?.result, { status: "snapshot", plan: described });
   const remove = update(3, [describe(first.activityId, null)]);
@@ -363,8 +363,8 @@ test("defers, resumes and persists activities atomically with their reasons", as
   });
   const plan = planSchema.parse((await server.call("plan_create", {
     ...creation,
-    activities: ["Primera", "Segunda", "Tercera", "Cuarta"].map((title) => ({
-      title, description: "Comparar las fichas de este lote ficticio.",
+    activities: ["First", "Second", "Third", "Fourth"].map((title) => ({
+      title, description: "Compare the records in this synthetic batch.",
     })),
   })).structuredContent?.plan);
   const [first, second, third, fourth] = plan.activities.map(({ activityId }) => activityId);
@@ -374,7 +374,7 @@ test("defers, resumes and persists activities atomically with their reasons", as
   const status = (activityId: string, status: string, reason = {}) => ({
     type: "set_status", activityId, status, ...reason,
   });
-  const postpone = { deferredReason: "Pospuesta hasta la siguiente revisión ficticia." };
+  const postpone = { deferredReason: "Deferred until the next synthetic review." };
   const apply = async (request: ReturnType<typeof mutation>) =>
     planSchema.parse((await server.call("plan_update", request)).structuredContent?.plan);
   const reject = async (request: ReturnType<typeof mutation>, code: string) =>
@@ -384,7 +384,7 @@ test("defers, resumes and persists activities atomically with their reasons", as
   await reject(mutation(1, status(first, "pending", postpone)), "invalid_deferral");
   await reject(mutation(1, status(first, "deferred", { ...postpone, blockedReason: "Otro motivo." })), "invalid_blocker");
   const deferredPending = mutation(1, status(first, "deferred", postpone),
-    status(second, "in_progress"), status(third, "blocked", { blockedReason: "Falta una ficha." }), status(fourth, "completed"));
+    status(second, "in_progress"), status(third, "blocked", { blockedReason: "A record is missing." }), status(fourth, "completed"));
   const partial = await apply(deferredPending);
   assert.equal(partial.progressPercent, 25);
   assert.equal(partial.currentActivityId, second);
@@ -442,15 +442,15 @@ test("recovers the existing conversation and operation history after server rest
       { result: { status: "unbound" }, selectionRevision: 0 });
     assert.deepEqual((await resumed.call("plan_create", creation)).structuredContent, { plan });
     assert.deepEqual((await resumed.call("plan_update", mutation)).structuredContent, { plan: updated });
-    assert.equal((await resumed.call("plan_create", { ...creation, title: "Otro título" })).structuredContent?.code,
+    assert.equal((await resumed.call("plan_create", { ...creation, title: "Another title" })).structuredContent?.code,
       "operation_conflict");
     const peer = await start(path);
     try {
       const writes = await Promise.all([
         resumed.call("plan_update", { ...mutation, expectedRevision: 2, operationId: "writer-a",
-          changes: [{ type: "add_activity", title: "Nueva actividad ficticia", description: "Revisar la ficha de muestra." }] }),
+          changes: [{ type: "add_activity", title: "New synthetic activity", description: "Review the sample record." }] }),
         peer.call("plan_update", { ...mutation, expectedRevision: 2, operationId: "writer-b",
-          changes: [{ type: "rename_activity", activityId: plan.activities[0].activityId, title: "Actividad revisada" }] }),
+          changes: [{ type: "rename_activity", activityId: plan.activities[0].activityId, title: "Reviewed activity" }] }),
       ]);
       assert.equal(writes.filter(({ isError }) => !isError).length, 1);
       assert.deepEqual(writes.find(({ isError }) => isError)?.structuredContent,
@@ -523,7 +523,7 @@ test("invalidates all SQLite access before reporting a rollback failure with an 
   const writeError = new Error("Injected before COMMIT");
   const rollbackError = new Error("Injected before ROLLBACK");
   const request = updateInput.parse({ planId: plan.planId, expectedRevision: 1, operationId: "uncommitted",
-    changes: [{ type: "rename_activity", activityId: plan.activities[0].activityId, title: "Revisada" }] });
+    changes: [{ type: "rename_activity", activityId: plan.activities[0].activityId, title: "Reviewed" }] });
   checkInvalidation = () => {
     assert.equal(db.isTransaction, true);
     assert.equal(db.prepare("SELECT max(revision) AS revision FROM plan_revisions").get()?.revision, 2);
@@ -588,7 +588,7 @@ test("closes both MCP entries after an open rollback failure and reconciles exac
   let server = await startHttpServer("", options);
   const clients: Client[] = [];
   const peer = new DatabaseSync(path);
-  /** Abre un cliente MCP adicional para medir contención entre entradas. */
+  /** Opens an additional MCP client to measure contention between endpoints. */
   async function connect() {
     for (const url of [server.workUrl, server.codexUrl!]) {
       const client = new Client({ name: "rollback-test", version: "1.0.0" });
@@ -596,7 +596,7 @@ test("closes both MCP entries after an open rollback failure and reconciles exac
       await client.connect(new StreamableHTTPClientTransport(url));
     }
   }
-  /** Cierra clientes auxiliares antes de liberar la instancia y su DB. */
+  /** Closes auxiliary clients before releasing the instance and its database. */
   async function closeClients() {
     await Promise.all(clients.splice(0).map((client) => client.close()));
   }
@@ -687,8 +687,8 @@ test("evolves a plan atomically and pages its scoped history across a server res
     await rm(dir, { recursive: true, force: true });
   });
   const activities = [
-    { title: "Primera", description: "Clasificar anomalías." },
-    { title: "Segunda", description: "Cotejar las fichas dudosas." },
+    { title: "First", description: "Classify anomalies." },
+    { title: "Second", description: "Compare uncertain records." },
   ];
   const initial = planSchema.parse((await server.call("plan_create", {
     ...creation, activities,
@@ -701,12 +701,12 @@ test("evolves a plan atomically and pages its scoped history across a server res
   const status = (activityId: string, status: string, blockedReason?: string) => ({
     type: "set_status", activityId, status, ...(blockedReason && { blockedReason }),
   });
-  const rename = { type: "rename_activity", activityId: second, title: "Segunda revisada" };
-  const add = { type: "add_activity", title: "Tercera", description: "Reconciliar los recuentos." };
+  const rename = { type: "rename_activity", activityId: second, title: "Second reviewed" };
+  const add = { type: "add_activity", title: "Third", description: "Reconcile the counts." };
   const reorder = (activityIds: string[]) => ({ type: "reorder_activities", activityIds });
 
   const partial = planSchema.parse((await server.call("plan_update", update(1, [
-    status(first, "completed"), status(second, "blocked", "Falta un dato ficticio"),
+    status(first, "completed"), status(second, "blocked", "A synthetic record is missing."),
   ]))).structuredContent?.plan);
   assert.equal(partial.progressPercent, 50);
   const addRequest = update(2, [rename, reorder([second, first]), add]);
@@ -722,7 +722,7 @@ test("evolves a plan atomically and pages its scoped history across a server res
   ]);
 
   for (const order of [[first, second], [first, second, second], [first, second, randomUUID()]]) {
-    const failure = await server.call("plan_update", update(3, [{ ...rename, title: "Cambio rechazado" }, reorder(order)]));
+    const failure = await server.call("plan_update", update(3, [{ ...rename, title: "Rejected change" }, reorder(order)]));
     assert.equal(failure.structuredContent?.code, "invalid_activity_order");
   }
   const prematureOrder = await server.call("plan_update", update(3, [add, reorder([third, second, first])]));
@@ -750,7 +750,7 @@ test("evolves a plan atomically and pages its scoped history across a server res
   assert.deepEqual((await server.call("plan_panel", {})).structuredContent?.result, { status: "snapshot", plan: fifth });
   assert.deepEqual((await server.call("plan_update", addRequest)).structuredContent, { plan: grown });
 
-  /** Solicita una página de historial y valida su contrato de respuesta. */
+  /** Requests a history page and validates its response contract. */
   async function history(args: object) {
     return historyOutput.parse((await server.call("plan_history", { planId, ...args })).structuredContent);
   }
@@ -786,27 +786,27 @@ test("persists hierarchical plans with atomic progress, order and complete revis
     await server.close();
     await rm(dir, { recursive: true, force: true });
   });
-  const detail = (title: string) => ({ title, description: "Comparar los datos de muestra." });
+  const detail = (title: string) => ({ title, description: "Compare the sample data." });
   const set = (activityId: string, status: string, reasons = {}) => ({ type: "set_status", activityId, status, ...reasons });
-  const add = (parentActivityId: string) => ({ type: "add_activity", parentActivityId, ...detail("Añadida") });
+  const add = (parentActivityId: string) => ({ type: "add_activity", parentActivityId, ...detail("Added") });
   const read = async (planId: string) => readOutput.parse((await server.call("plan_get", { planId })).structuredContent?.result);
   const create = async (args: Record<string, unknown>, session?: string) =>
     planSchema.parse((await server.call("plan_create", args, session)).structuredContent?.plan);
 
   const self = randomUUID();
-  for (const subactivity of [{ title: "Sin descripción" }, { ...detail("Tercer nivel"), subactivities: [detail("Inválida")] },
+  for (const subactivity of [{ title: "No description" }, { ...detail("Third level"), subactivities: [detail("Invalid")] },
     { ...detail("Referencia circular"), activityId: self, parentActivityId: self },
     { ...detail("Demasiado larga"), description: "x".repeat(1001) }]) {
     assert.equal((await server.call("plan_create", { ...creation, activities: [{ ...detail("Padre"), subactivities: [subactivity] }] })).isError, true);
   }
 
-  const foreign = await create({ ...creation, operationId: randomUUID() }, "otra-conversacion");
+  const foreign = await create({ ...creation, operationId: randomUUID() }, "other-conversation");
   const earlier = await create({ ...creation, operationId: randomUUID() });
   const args = {
     ...creation, expectedSelectionRevision: 1, replaceUnfinished: true,
     activities: [
-      { ...detail("Etapa principal"), subactivities: Array.from({ length: 4 }, (_, index) => detail("Subactividad " + index)) },
-      ...Array.from({ length: 10 }, (_, index) => detail("Actividad " + index)),
+      { ...detail("Main stage"), subactivities: Array.from({ length: 4 }, (_, index) => detail("Subactivity " + index)) },
+      ...Array.from({ length: 10 }, (_, index) => detail("Activity " + index)),
     ],
   };
   const initial = await create(args);
@@ -850,14 +850,14 @@ test("persists hierarchical plans with atomic progress, order and complete revis
     ...roots.slice(0, 5).map(({ activityId }) => set(activityId, "completed")),
     ...[a, b, c].map(({ activityId }) => set(activityId, "completed")),
     set(roots[6].activityId, "in_progress"), set(roots[6].activityId, "pending"),
-    set(d.activityId, "deferred", { deferredReason: "Esperar el lote de muestra." }),
+    set(d.activityId, "deferred", { deferredReason: "Wait for the sample batch." }),
   ]);
   const partial = await write(handoff);
   assert.deepEqual(partial.activityProgress, { completed: 5, total: 11, percent: 45.5 });
   assert.deepEqual(group(partial).subactivityProgress, { completed: 3, total: 4, percent: 75 });
   assert.deepEqual(group(partial).derivedReason, { blocked: 0, deferred: 1 });
   assert.equal(group(partial).deferredReason, undefined);
-  assert.equal(group(partial, d.activityId).deferredReason, "Esperar el lote de muestra.");
+  assert.equal(group(partial, d.activityId).deferredReason, "Wait for the sample batch.");
   assert.deepEqual(await write(handoff), partial);
   await reject(2, [set(d.activityId, "pending")], "revision_conflict");
   await reject(3, [add(roots[0].activityId)], "invalid_parent_conversion");
@@ -865,12 +865,12 @@ test("persists hierarchical plans with atomic progress, order and complete revis
 
   const convert = await write(update(3, [
     set(d.activityId, "pending"), add(roots[5].activityId), add(parent.activityId),
-    { type: "rename_activity", activityId: d.activityId, title: "Revisión final" },
-    { type: "set_activity_description", activityId: d.activityId, description: "Recontar las fichas revisadas." },
+    { type: "rename_activity", activityId: d.activityId, title: "Final review" },
+    { type: "set_activity_description", activityId: d.activityId, description: "Recount the reviewed records." },
     { type: "reorder_activities", activityIds: [...roots.slice().reverse().map(({ activityId }) => activityId), parent.activityId] },
   ]));
   assert.equal(group(convert).status, "pending");
-  assert.equal(group(convert, d.activityId).title, "Revisión final");
+  assert.equal(group(convert, d.activityId).title, "Final review");
   assert.equal(group(convert, roots[5].activityId).description, roots[5].description);
   const added = convert.activities.filter(({ parentActivityId }) => parentActivityId === parent.activityId).at(-1)!;
   const otherChild = convert.activities.find(({ parentActivityId }) => parentActivityId === roots[5].activityId)!;
@@ -878,7 +878,7 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   await reject(4, [set(d.activityId, "blocked")], "invalid_blocker");
 
   const finalRequest = update(4, [
-    set(d.activityId, "blocked", { blockedReason: "Falta el lote de muestra." }),
+    set(d.activityId, "blocked", { blockedReason: "The sample batch is missing." }),
     set(added.activityId, "cancelled"), set(otherChild.activityId, "cancelled"),
     { type: "reorder_activities", parentActivityId: parent.activityId,
       activityIds: [added, d, c, b, a].map(({ activityId }) => activityId) },
@@ -909,14 +909,14 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   assert.deepEqual(history.entries[0].hierarchy?.activities.slice(0, 2).map(({ activityId, parentActivityId }) => [activityId, parentActivityId]),
     [[parent.activityId, undefined], [a.activityId, parent.activityId]]);
   assert.equal(history.entries[2].hierarchy?.progressPercent, 45.5);
-  for (const [index, reasons] of [[2, { deferredReason: "Esperar el lote de muestra." }],
-    [4, { blockedReason: "Falta el lote de muestra." }]] as const) {
+  for (const [index, reasons] of [[2, { deferredReason: "Wait for the sample batch." }],
+    [4, { blockedReason: "The sample batch is missing." }]] as const) {
     const operation = history.entries[index].operation;
     assert.ok(operation.type === "update" && operation.changes.some((change) =>
       change.type === "set_status" && change.activityId === d.activityId
       && Object.entries(reasons).every(([key, value]) => change[key as keyof typeof reasons] === value)));
   }
-  assert.equal((await server.call("plan_get", { planId }, "otra-conversacion")).structuredContent?.code, "plan_not_found");
+  assert.equal((await server.call("plan_get", { planId }, "other-conversation")).structuredContent?.code, "plan_not_found");
   const completed = await write(update(5, [set(d.activityId, "completed")]));
   assert.equal(group(completed).status, "completed");
   assert.deepEqual(group(completed).subactivityProgress, { completed: 4, total: 4, percent: 100 });
@@ -964,7 +964,7 @@ test("serializes independent SQLite processes and recovers after write contentio
     const remoteUpdate = (args: Record<string, unknown>) => remote.callTool({
       name: "plan_update", arguments: args, _meta: { "openai/session": "synthetic-conversation" },
     });
-    /** Coordina por IPC la toma o liberación del bloqueo SQLite en proceso par. */
+    /** Coordinates acquiring or releasing the SQLite lock in the paired process over IPC. */
     async function command(value: "lock" | "release") {
       const response = once(child, "message");
       child.send(value);
@@ -979,8 +979,8 @@ test("serializes independent SQLite processes and recovers after write contentio
       changes: [{ type: "rename_activity", activityId: plan.activities[0].activityId, title }],
     });
     const [first, second] = await Promise.all([
-      local.call("plan_update", update("race-local", 1, "Cambio local")),
-      remoteUpdate(update("race-remote", 1, "Cambio remoto")),
+      local.call("plan_update", update("race-local", 1, "Local change")),
+      remoteUpdate(update("race-remote", 1, "Remote change")),
     ]);
     const winners = [first, second].filter((result) => !result.isError);
     assert.equal(winners.length, 1);
@@ -988,13 +988,13 @@ test("serializes independent SQLite processes and recovers after write contentio
     const conflict = [first, second].find((result) => result.isError);
     assert.deepEqual(conflict?.structuredContent, { code: "revision_conflict", revision: 2 });
 
-    const duplicate = update("race-duplicate", 2, "Mismo cambio");
+    const duplicate = update("race-duplicate", 2, "Same change");
     const [written, replay] = await Promise.all([local.call("plan_update", duplicate), remoteUpdate(duplicate)]);
     assert.deepEqual(replay.structuredContent, written.structuredContent);
     assert.equal(planSchema.parse(written.structuredContent?.plan).revision, 3);
 
     await command("lock");
-    const retry = update("contended", 3, "Cambio tras liberar");
+    const retry = update("contended", 3, "Change after lock release");
     const started = performance.now();
     const blocked = await local.call("plan_update", retry);
     const waited = performance.now() - started;
@@ -1033,7 +1033,7 @@ test("retries across entries, rolls back a busy commit, and cancels disconnected
     await clients[0].connect(new StreamableHTTPClientTransport(server.workUrl));
     await clients[1].connect(new StreamableHTTPClientTransport(server.codexUrl!, {
       fetch: (input, init) => {
-        // Cierra la solicitud HTTP además de cancelar la espera local del SDK.
+        // Closes the HTTP request in addition to cancelling the SDK local wait.
         const signal = typeof init?.body === "string" && init.body.includes('"cancel-on-disconnect"')
           ? AbortSignal.any([aborted.signal, ...(init.signal ? [init.signal] : [])]) : init?.signal;
         return fetch(input, { ...init, signal });
@@ -1046,9 +1046,9 @@ test("retries across entries, rolls back a busy commit, and cancels disconnected
       (await call(i, "plan_create", { ...creation, operationId: randomUUID() })).structuredContent?.plan)));
     const writeArgs = (entry: number, expectedRevision: number) => ({
       planId: plans[entry].planId, expectedRevision, operationId: randomUUID(),
-      changes: [{ type: "rename_activity", title: "Cambio " + expectedRevision, activityId: plans[entry].activities[0].activityId }],
+      changes: [{ type: "rename_activity", title: "Change " + expectedRevision, activityId: plans[entry].activities[0].activityId }],
     });
-    // Una lectura retenida permite BEGIN IMMEDIATE pero impide COMMIT en modo rollback-journal.
+    // A retained read allows BEGIN IMMEDIATE but prevents COMMIT in rollback-journal mode.
     locker.exec("BEGIN");
     locker.prepare("SELECT COUNT(*) FROM plan_revisions").get();
     const request = writeArgs(0, 1);
@@ -1077,7 +1077,7 @@ test("retries across entries, rolls back a busy commit, and cancels disconnected
     await delay(250);
     aborted.abort();
     await cancelled;
-    // Permite al proceso par recibir el cierre mientras la escritura sigue bloqueada.
+    // Allows the paired process to receive shutdown while the write remains blocked.
     await delay(150);
     locker.exec("ROLLBACK");
     await delay(200);

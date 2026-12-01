@@ -1,22 +1,22 @@
-/** Restricciones funcionales compartidas por validación y reglas de dominio. */
+/** Functional limits shared by validation and domain rules. */
 
-/** Máximo de raíces aceptadas al crear un plan; no limita su crecimiento posterior. */
+/** Maximum roots accepted when creating a plan; does not limit later growth. */
 export const MAX_INITIAL_ROOT_ACTIVITIES = 20;
-/** Máximo de hijos directos que puede tener una raíz. */
+/** Maximum number of direct children a root can have. */
 export const MAX_SUBACTIVITIES_PER_PARENT = 20;
-/** Máximo de cambios de una operación de actualización. */
+/** Maximum number of changes in one update operation. */
 export const MAX_CHANGES_PER_UPDATE = 20;
-/** Longitud máxima de títulos de planes y actividades, en caracteres. */
+/** Maximum plan and activity title length in characters. */
 export const MAX_TITLE_LENGTH = 120;
-/** Longitud máxima de descripciones generales, en caracteres. */
+/** Maximum general description length in characters. */
 export const MAX_DESCRIPTION_LENGTH = 360;
-/** Longitud máxima de la descripción concisa de un plan, en caracteres. */
+/** Maximum concise plan description length in characters. */
 export const MAX_PLAN_DESCRIPTION_LENGTH = 240;
-/** Longitud máxima de la descripción de actividad, en caracteres. */
+/** Maximum activity description length in characters. */
 export const MAX_ACTIVITY_DESCRIPTION_LENGTH = 1000;
-/** Longitud máxima de identificadores de idempotencia, en caracteres. */
+/** Maximum idempotency identifier length in characters. */
 export const MAX_OPERATION_ID_LENGTH = 80;
-/** Tamaño predeterminado de las páginas de listado e historial; no define su máximo. */
+/** Default list and history page size; it does not define their maximum. */
 export const DEFAULT_PAGE_SIZE = 20;
-/** Máximo admitido para una página de listado o historial. */
+/** Maximum accepted list or history page size. */
 export const MAX_PAGE_SIZE = 50;

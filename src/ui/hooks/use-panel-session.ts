@@ -1,55 +1,55 @@
-/** Coordina la conexión MCP Apps, selección de lectura, sondeo y cierre del panel. */
+/** Coordinates MCP Apps connection, read selection, polling, and panel shutdown. */
 import { App, type McpUiTheme } from "@modelcontextprotocol/ext-apps";
 import { useEffect, useRef, useState } from "react";
 import { lookupOutput, planId, type LookupOutput, type Plan } from "../../domain/contracts.js";
 import { PlanErrorCode } from "../../domain/plan-error.js";
 
-/** Versión inyectada en la configuración de la aplicación MCP Apps. */
+/** Version injected into MCP Apps application configuration. */
 declare const PANEL_VERSION: string;
-/** Pausa inicial entre sondeos normales, en milisegundos. */
+/** Initial delay between normal polls, in milliseconds. */
 const INITIAL_POLL_INTERVAL_MS = 3_500;
-/** Pausa máxima tras fallos consecutivos, en milisegundos. */
+/** Maximum delay after consecutive failures, in milliseconds. */
 const MAX_POLL_INTERVAL_MS = 30_000;
-/** Factor exponencial de retroceso conservado para fallos de lectura. */
+/** Exponential backoff factor retained for read failures. */
 const POLL_BACKOFF_FACTOR = 2;
-/** Fallos consecutivos antes de mostrar un problema no urgente. */
+/** Consecutive failures before showing a non-urgent issue. */
 const FAILURES_BEFORE_REPORTING = 2;
-/** Límite independiente de cada solicitud MCP de lectura, en milisegundos. */
+/** Independent timeout for each MCP read request, in milliseconds. */
 const MCP_REQUEST_TIMEOUT_MS = 12_000;
-/** Límite independiente de la negociación inicial MCP Apps, en milisegundos. */
+/** Independent timeout for the initial MCP Apps negotiation, in milliseconds. */
 const MCP_CONNECT_TIMEOUT_MS = 12_000;
-/** Máximo de muestras locales de render conservadas. */
+/** Maximum number of local render samples retained. */
 const MAX_RENDER_MEASUREMENTS = 10;
 
-/** Errores JSON-RPC de solicitud/protocolo definidos por el contrato vigente. */
+/** Request/protocol JSON-RPC errors defined by the current contract. */
 const JSON_RPC_INVALID_REQUEST = -32600;
-/** Error JSON-RPC para método no soportado. */
+/** JSON-RPC error for an unsupported method. */
 const JSON_RPC_METHOD_NOT_FOUND = -32601;
-/** Error JSON-RPC para parámetros inválidos. */
+/** JSON-RPC error for invalid parameters. */
 const JSON_RPC_INVALID_PARAMS = -32602;
-/** Código JSON-RPC del SDK para resultado MCP Apps incompatible. */
+/** SDK JSON-RPC code for an incompatible MCP Apps result. */
 const MCP_APP_INVALID_RESULT = -32022;
-/** Errores del SDK que su implementación emite cuando no puede completar llamada. */
+/** SDK errors emitted when its implementation cannot complete a call. */
 const MCP_APP_SERVER_ERROR = -32000;
-/** Error del SDK para método no disponible en la versión negociada. */
+/** SDK error for a method unavailable in the negotiated version. */
 const MCP_APP_UNSUPPORTED_METHOD = -32001;
-/** Identificador textual observado en errores de resultados MCP Apps no válidos. */
+/** Text identifier observed for invalid MCP Apps result errors. */
 const MCP_APP_INVALID_RESULT_CODE = "INVALID_RESULT";
-/** Identificador textual de resultado con modalidad no admitida por el host. */
+/** Text identifier for a result mode unsupported by the host. */
 const MCP_APP_UNSUPPORTED_RESULT_TYPE_CODE = "UNSUPPORTED_RESULT_TYPE";
-/** Identificador textual para método no admitido por la versión negociada. */
+/** Text identifier for a method unsupported by the negotiated version. */
 const MCP_APP_METHOD_UNSUPPORTED_BY_VERSION_CODE = "METHOD_NOT_SUPPORTED_BY_PROTOCOL_VERSION";
-/** Identificador textual cuando la instancia App aún no tiene transporte conectado. */
+/** Text identifier when the App instance has no connected transport yet. */
 const MCP_APP_NOT_CONNECTED_CODE = "NOT_CONNECTED";
-/** Identificador textual cuando la instancia App no completó la inicialización. */
+/** Text identifier when the App instance has not completed initialization. */
 const MCP_APP_NOT_INITIALIZED_CODE = "NOT_INITIALIZED";
-/** Identificador textual cuando el transporte se cerró durante una solicitud. */
+/** Text identifier when the transport closed during a request. */
 const MCP_APP_CONNECTION_CLOSED_CODE = "CONNECTION_CLOSED";
-/** Identificador textual cuando expiró el límite de una solicitud MCP Apps. */
+/** Text identifier when an MCP Apps request timed out. */
 const MCP_APP_REQUEST_TIMEOUT_CODE = "REQUEST_TIMEOUT";
-/** Identificador textual cuando el SDK no pudo enviar una solicitud al host. */
+/** Text identifier when the SDK could not send a request to the host. */
 const MCP_APP_SEND_FAILED_CODE = "SEND_FAILED";
-/** Errores de dominio cuyo prefijo histórico se presenta como incompatibilidad de entrada. */
+/** Domain errors whose legacy prefix is presented as an input incompatibility. */
 const INVALID_PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
   PlanErrorCode.InvalidPlan,
   PlanErrorCode.InvalidCursor,
@@ -62,54 +62,54 @@ const INVALID_PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Categorías visibles sin detalles privados del host. `bridge` permite reintento
- * manual; `bridge_unavailable` identifica una instancia terminal que debe reabrirse.
+ * Visible categories without private host details. `bridge` allows manual retry;
+ * `bridge_unavailable` identifies a terminal instance that must be reopened.
  */
 export type Problem = "bridge" | "bridge_unavailable" | "server" | "contract" | "missing" | "unexpected";
-/** Medición local de la espera aproximada hasta el render de una revisión. */
+/** Local measurement of approximate wait until a revision renders. */
 export type PanelReading = {
-  /** Revisión del snapshot mostrado. */
+  /** Revision of the displayed snapshot. */
   revision: number;
-  /** Instante de escritura persistido por el servidor. */
+  /** Write timestamp persisted by the server. */
   writtenAt: string;
-  /** Instante local observado después del render. */
+  /** Local timestamp observed after render. */
   renderedAt: number;
 };
-/** Lectura que puede mostrar el panel, incluidos inicio y resultado sin cambio. */
+/** Read state the panel can show, including loading and unchanged results. */
 type PanelRead = Exclude<LookupOutput["result"], { status: "unchanged" }> | { status: "pending" };
-/** Vista publicada atómicamente al componente que posee la presentación. */
+/** View atomically published to the component that owns presentation. */
 type SessionView = {
-  /** Resultado MCP actualmente presentado. */
+  /** MCP result currently displayed. */
   result: PanelRead;
-  /** Problema visible de la última lectura o conexión. */
+  /** Visible issue from the latest read or connection. */
   problem?: Problem;
-  /** Catálogo para el selector, independiente de la lectura elegida. */
+  /** Catalog for the selector, independent of the selected read. */
   navigation?: LookupOutput["navigation"];
-  /** UUID elegido explícitamente; undefined solicita seguimiento automático. */
+  /** Explicitly selected UUID; undefined requests automatic tracking. */
   selectedId?: string;
-  /** Estado de una solicitud manual. */
+  /** State of a manual request. */
   manualBusy: boolean;
-  /** Disponibilidad actual del puente. */
+  /** Current bridge availability. */
   ready: boolean;
 };
-/** Estado de inicio publicado antes de conectar con el host. */
+/** Initial state published before connecting to the host. */
 const initialView: SessionView = { result: { status: "pending" }, manualBusy: false, ready: false };
-/** Acciones mantenidas por la sesión activa y expuestas al panel. */
+/** Actions owned by the active session and exposed to the panel. */
 type Commands = {
-  /** Solicita actualización manual. */
+  /** Requests a manual refresh. */
   refresh: () => void;
-  /** Solicita referencia explícita o retorno al plan automático. */
+  /** Requests an explicit reference or a return to the automatically selected plan. */
   loadReference: (id?: string) => void;
-  /** Solicita mostrar otro plan del catálogo sin activarlo. */
+  /** Requests display of another catalog plan without activating it. */
   selectPlan: (id?: string) => void;
-  /** Delega un enlace al host y devuelve si este ofrece la capacidad. */
+  /** Delegates a link to the host and reports whether the capability is available. */
   openExternalLink: (url: string) => boolean;
 };
 
 /**
- * Clasifica errores conocidos del SDK/protocolo en estados presentables.
- * @param error Rechazo recibido desde la integración MCP Apps.
- * @returns Categoría sin incluir mensajes ni detalles privados.
+ * Classifies known SDK/protocol errors into displayable states.
+ * @param error Rejection received from the MCP Apps integration.
+ * @returns Category without messages or private details.
  */
 function requestProblem(error: unknown): Problem {
   if (error instanceof Error && error.name === "ZodError") return "contract";
@@ -137,46 +137,46 @@ function requestProblem(error: unknown): Problem {
   }
 }
 
-/** Entradas de integración del hook; ambos callbacks proceden del host/composición. */
+/** Hook integration inputs; both callbacks come from the host/composition. */
 export interface PanelSessionOptions {
-  /** Recibe una referencia incluida por el host en la invocación de la herramienta. */
+  /** Receives a reference included by the host in the tool invocation. */
   onToolReference: (id: string) => void;
-  /** Aplica al documento el tema MCP Apps anunciado por el host. */
+  /** Applies the MCP Apps theme announced by the host to the document. */
   onHostTheme: (theme: McpUiTheme) => void;
 }
 
-/** Contrato de salida de la sesión: estado visible y acciones del panel. */
+/** Session output contract: visible state and panel actions. */
 export interface PanelSession {
-  /** Solicita al host que abra un enlace si anuncia esa capacidad. */
+  /** Asks the host to open a link if it advertises that capability. */
   openExternalLink: (url: string) => boolean;
-  /** Último resultado validado o estado pendiente. */
+  /** Latest validated result or pending state. */
   result: PanelRead;
-  /** Problema visible; `bridge_unavailable` termina esta instancia hasta reabrir el panel. */
+  /** Visible issue; `bridge_unavailable` ends this instance until the panel is reopened. */
   problem?: Problem;
-  /** Catálogo de planes para navegar, sin activar otro plan. */
+  /** Plan catalog for navigation, without activating another plan. */
   navigation?: LookupOutput["navigation"];
-  /** UUID explícito actual; undefined representa seguimiento automático. */
+  /** Current explicit UUID; undefined represents automatic tracking. */
   selectedId?: string;
-  /** Indica una actualización solicitada manualmente que aún no termina. */
+  /** Indicates that a manually requested refresh is still in progress. */
   manualBusy: boolean;
-  /** Indica que el puente MCP Apps se conectó. */
+  /** Indicates that the MCP Apps bridge connected. */
   ready: boolean;
-  /** Hasta diez medidas locales de revisión a render. */
+  /** Up to ten local revision-to-render measurements. */
   readings: PanelReading[];
-  /** Solicita una lectura manual inmediata o en cuanto haya conexión. */
+  /** Requests an immediate manual read or one as soon as connected. */
   refresh: () => void;
-  /** Cambia a una referencia explícita; sin UUID vuelve al seguimiento automático. */
+  /** Switches to an explicit reference; without a UUID, returns to automatic tracking. */
   loadReference: (id?: string) => void;
-  /** Cambia la vista a un plan enumerado sin activar su selección de servidor. */
+  /** Changes the view to a catalog plan without changing server selection. */
   selectPlan: (id?: string) => void;
 }
 
 /**
- * Posee el cliente MCP Apps y su ciclo de vida durante el montaje del panel.
- * Ignora respuestas de una selección anterior, suspende sondeos ocultos y cierra
- * listeners, observadores, frames y transporte al desmontar o recibir teardown.
- * @param options Callbacks de composición para referencias del host y tema.
- * @returns Estado validado, medidas de render y acciones del panel.
+ * Owns the MCP Apps client and its lifecycle while the panel is mounted.
+ * Ignores responses from prior selections, suspends polling while hidden, and
+ * closes listeners, observers, frames, and transport on unmount or teardown.
+ * @param options Composition callbacks for host references and theme.
+ * @returns Validated state, render measurements, and panel actions.
  */
 export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOptions): PanelSession {
   const [view, setView] = useState(initialView);
@@ -185,11 +185,11 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
   const cancelReading = useRef<() => void>(undefined);
   const plan = view.result.status === "snapshot" ? view.result.plan : undefined;
 
-  /** Mantiene cliente, sondeo y listeners durante el montaje de esta sesión. */
+  /** Keeps the client, polling, and listeners alive while this session is mounted. */
   useEffect(() => {
     const app = new App({ name: "Plan Tracker", version: PANEL_VERSION }, {}, { autoResize: false });
     let closed = false;
-    /** Disponibilidad real del transporte, independiente del estado que React aún puede presentar. */
+    /** Actual transport availability, independent of the state React may still display. */
     let transportUnavailable = false;
     let sizeObserver: ResizeObserver | undefined;
     let resizeFrame: number | undefined;
@@ -208,8 +208,8 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     let teardownTimer: number | undefined;
     let transportClose: Promise<void> | undefined;
 
-    // La sesión consulta su estado más reciente sin esperar el commit de React.
-    /** Publica solo cambios observables y mantiene una vista sin esperar el commit React. */
+    // The session reads its latest state without waiting for React to commit.
+    /** Publishes observable changes only and keeps a view without waiting for a React commit. */
     function publish(changes: Partial<SessionView>) {
       if (closed) return;
       const keys = Object.keys(changes) as (keyof SessionView)[];
@@ -218,26 +218,26 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       setView(current);
     }
 
-    /** Registra fallo y retroceso, mostrando fallos manuales o persistentes. */
+    /** Records failures and backoff, showing manual or persistent failures. */
     function reportFailure(failure: Problem, manual: boolean) {
       consecutiveFailures += 1;
       retryDelay = Math.min(MAX_POLL_INTERVAL_MS, retryDelay * POLL_BACKOFF_FACTOR);
       if (manual || consecutiveFailures >= FAILURES_BEFORE_REPORTING || failure === "bridge") publish({ problem: failure });
     }
 
-    /** Restablece el intervalo tras respuesta válida y conserva el estado ausente. */
+    /** Resets the interval after a valid response and preserves the no-plan state. */
     function reportResult(outcome?: "missing") {
       consecutiveFailures = 0;
       retryDelay = INITIAL_POLL_INTERVAL_MS;
       publish({ problem: outcome });
     }
 
-    /** Indica si este ciclo de vida ya perdió el transporte y no puede volver a cerrarlo o conectarlo. */
+    /** Indicates whether this lifecycle already lost transport and cannot close or reconnect it again. */
     function isTransportUnavailable() {
       return transportUnavailable;
     }
 
-    /** Marca terminal la sesión si el SDK rechazó el cierre y frena sus recursos propios. */
+    /** Marks the session terminal if the SDK rejects closure and stops its owned resources. */
     function markTransportUnavailable() {
       transportUnavailable = true;
       connected = false;
@@ -251,7 +251,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       publish({ ready: false, manualBusy: false, problem: "bridge_unavailable" });
     }
 
-    /** Sustituye la lectura solo si cambió estado, plan o revisión. */
+    /** Replaces the read only when its status, plan, or revision changes. */
     function show(next: PanelRead) {
       const previous = current.result;
       const previousPlan = previous.status === "snapshot" ? previous.plan : undefined;
@@ -262,15 +262,15 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       publish({ result: next });
     }
 
-    /** Programa un único sondeo si la sesión está conectada y visible. */
+    /** Schedules one poll when the session is connected and visible. */
     function schedule() {
       window.clearTimeout(timer);
       if (closed || document.hidden || !connected) return;
-      // El callback usa el estado síncrono de esta instancia del efecto.
+      // The callback uses this effect instance's synchronous state.
       timer = window.setTimeout(() => void read(), retryDelay);
     }
 
-    /** Consulta el snapshot, valida el contrato e ignora respuestas ya obsoletas. */
+    /** Reads the snapshot, validates the contract, and ignores stale responses. */
     async function read() {
       if (closed || isTransportUnavailable() || document.hidden || !connected || inFlight) return;
       window.clearTimeout(timer);
@@ -345,7 +345,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       }
     }
 
-    /** Reanuda la lectura al recuperar visibilidad o foco; oculta cancela el timer. */
+    /** Resumes reads when visibility or focus returns; hiding cancels the timer. */
     function onVisible() {
       if (!document.hidden && !isTransportUnavailable()) {
         if (connected) void read();
@@ -354,7 +354,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       else window.clearTimeout(timer);
     }
 
-    /** Detiene el trabajo local y libera recursos DOM sin duplicar el cierre. */
+    /** Stops local work and releases DOM resources without duplicating closure. */
     function stop() {
       if (closed) return;
       closed = true;
@@ -368,7 +368,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       window.removeEventListener("focus", onVisible);
     }
 
-    /** Encola una lectura manual o automática y conecta si hace falta. */
+    /** Queues a manual or automatic read and connects if needed. */
     function requestRefresh(manual: boolean) {
       if (closed || isTransportUnavailable()) return;
       if (manual) {
@@ -381,7 +381,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       else if (!inFlight) void connect();
     }
 
-    /** Avanza el token de selección para invalidar respuestas tardías del destino previo. */
+    /** Advances the selection token to invalidate late responses from the previous target. */
     function changeSelection(id: string | undefined, byReference: boolean, manual: boolean) {
       if (closed || isTransportUnavailable()) return;
       if (id !== explicitId || byReference !== manualReference) {
@@ -401,15 +401,15 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       selectPlan: (id) => changeSelection(id, false, false),
       openExternalLink: (url) => {
         if (closed || !connected || !app.getHostCapabilities()?.openLinks) return false;
-        // Conserva la decisión del host si rechaza la apertura. El href sigue disponible para copiar.
+        // Preserve the host decision if opening is rejected. The href remains available to copy.
         void app.openLink({ url }).catch(() => {});
         return true;
       },
     };
 
-    /** Propaga cambios de tema mientras la instancia de sesión siga montada. */
+    /** Propagates theme changes while the session instance remains mounted. */
     app.onhostcontextchanged = ({ theme }) => { if (!closed && !isTransportUnavailable() && theme) onHostTheme(theme); };
-    /** Trata el UUID del argumento de herramienta como selección explícita de lectura. */
+    /** Treats the UUID in the tool argument as an explicit read selection. */
     app.ontoolinput = ({ arguments: args }) => {
       if (closed || isTransportUnavailable()) return;
       const id = planId.safeParse(args?.planId);
@@ -418,13 +418,13 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
         changeSelection(id.data, false, false);
       }
     };
-    /** Cierra el transporte SDK solo si llegó a crearse. */
+    /** Closes the SDK transport only if it was created. */
     async function closeTransport(): Promise<void> {
       if (isTransportUnavailable()) return;
       if (transportClose) return transportClose;
       if (!app.transport) return;
       const closeAttempt = Promise.resolve().then(() => app.close()).catch(() => {
-        // El SDK no garantiza que el transporte siga utilizable tras un cierre rechazado.
+        // The SDK does not guarantee transport remains usable after a rejected close.
         markTransportUnavailable();
       }).finally(() => {
         if (transportClose === closeAttempt) transportClose = undefined;
@@ -433,11 +433,11 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       await closeAttempt;
     }
 
-    /** Agradece el teardown antes de cerrar el transporte en la próxima tarea. */
+    /** Acknowledges teardown before closing transport in the next task. */
     app.onteardown = async () => {
       if (!closed) {
         stop();
-        // Permite al SDK enviar el acuse de teardown antes de cerrar el transporte.
+        // Allows the SDK to send its teardown acknowledgement before transport closure.
         teardownTimer = window.setTimeout(() => {
           teardownTimer = undefined;
           void closeTransport();
@@ -447,7 +447,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
-    /** Desconecta el observador y cancela un frame de medición pendiente. */
+    /** Disconnects the observer and cancels a pending measurement frame. */
     function stopObservingSize() {
       sizeObserver?.disconnect();
       sizeObserver = undefined;
@@ -456,9 +456,9 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       previousSize = "";
     }
 
-    /** Observa cambios del documento y notifica tamaños solo cuando difieren. */
+    /** Observes document changes and reports sizes only when they differ. */
     function observeSize() {
-      /** Agrupa las mediciones de tamaño en un frame y deduplica notificaciones. */
+      /** Batches size measurements into one frame and deduplicates notifications. */
       const notifySize = () => {
         if (!connected || resizeFrame !== undefined) return;
         resizeFrame = requestAnimationFrame(() => {
@@ -484,14 +484,14 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       return notifySize;
     }
 
-    /** Conecta una sola vez, instala observación de tamaño y procesa lectura pendiente. */
+    /** Connects once, installs size observation, and processes a pending read. */
     async function connect() {
       if (closed || connecting || isTransportUnavailable()) return;
       connecting = true;
       try {
         await app.connect(undefined, { timeout: MCP_CONNECT_TIMEOUT_MS });
         if (closed) {
-          // El teardown ya tiene programado el cierre tras su acuse.
+          // Teardown has already scheduled closure after its acknowledgement.
           if (teardownTimer === undefined) closeTransport();
           return;
         }
@@ -518,18 +518,18 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     }
 
     void connect();
-    /** Detiene listeners, timers y observación antes de liberar el transporte. */
+    /** Stops listeners, timers, and observation before releasing transport. */
     return () => {
       stop();
       if (teardownTimer === undefined) closeTransport();
     };
   }, [onToolReference, onHostTheme]);
 
-  /** Mide tras commit y una oportunidad de pintura; cancela ambos frames ante cambio. */
+  /** Measures after commit and one paint opportunity; cancels both frames on change. */
   useEffect(() => {
     if (!plan || !commands.current) return;
     let nextFrame: number | undefined;
-    // Dos frames separan la lectura de la revisión del commit y la primera pintura.
+    // Two frames separate the revision read from the commit and first paint.
     let frame: number | undefined = requestAnimationFrame(() => {
       frame = undefined;
       nextFrame = requestAnimationFrame(() => {
@@ -538,14 +538,14 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
         setReadings((previous) => [...previous, reading].slice(-MAX_RENDER_MEASUREMENTS));
       });
     });
-    /** Cancela cualquier frame de medición que siga pendiente. */
+    /** Cancels any measurement frame that is still pending. */
     const cancel = () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (nextFrame !== undefined) cancelAnimationFrame(nextFrame);
       frame = nextFrame = undefined;
     };
     cancelReading.current = cancel;
-    /** Evita publicar mediciones de un plan que ya no está visible. */
+    /** Avoids publishing measurements for a plan that is no longer visible. */
     return () => {
       cancel();
       cancelReading.current = undefined;

@@ -1,71 +1,71 @@
-# Instrucciones del repositorio
+# Repository Instructions
 
-- Inspecciona la implementación y sus contratos antes de editar. Limita el cambio a la tarea autorizada y reutiliza las dependencias y mecanismos existentes.
-- Preserva las reglas del dominio, la atomicidad, el historial y la compatibilidad de planes persistidos. Consulta ARCHITECTURE.md antes de cambiar contratos, persistencia o límites de seguridad.
-- Usa datos ficticios, puertos de prueba y almacenamiento desechable. No incorpores secretos, configuraciones privadas, bases operativas, respaldos, logs, dependencias instaladas ni artefactos generados.
-- Verifica los cambios con las comprobaciones pertinentes de compilación, contratos, transporte, persistencia o panel. Registra qué verificaste y qué queda pendiente. Ejecuta pruebas en hosts reales solo cuando el alcance lo autorice.
-- Antes de preparar un commit revisa el diff, los archivos preparados y las reglas de exclusión. Realiza commits, push, publicación y cambios operativos solo con autorización expresa.
-- Mantén README.md como guía de producto y operación, ARCHITECTURE.md como referencia de contratos y decisiones vigentes, y este archivo como instrucciones permanentes del repositorio. Mantén las instrucciones de uso de la skill en su propio archivo.
+- Inspect the implementation and its contracts before editing. Keep changes within the authorized scope and reuse existing dependencies and mechanisms.
+- Preserve domain rules, atomicity, history, and compatibility of persisted plans. Read `ARCHITECTURE.md` before changing contracts, persistence, or security boundaries.
+- Use synthetic data, test ports, and disposable storage. Do not add secrets, private configuration, operational databases, backups, logs, installed dependencies, or generated artifacts.
+- Verify changes with relevant build, contract, transport, persistence, or panel checks. Record what was verified and what remains. Run tests on real hosts only when authorized by scope.
+- Review the diff, staged files, and exclusion rules before preparing a commit. Commit, push, publish, or make operational changes only with explicit authorization.
+- Keep `README.md` as the product and operations guide, `ARCHITECTURE.md` as the reference for current contracts and decisions, and this file as permanent repository guidance. Keep skill usage instructions in the skill's own file.
 
-## Convenciones de desarrollo
+## Development Conventions
 
-### Diseño y límites de responsabilidad
+### Design and Responsibility Boundaries
 
-- Aplica SOLID al servicio de responsabilidades concretas: cada módulo debe tener un motivo principal para cambiar; las dependencias entre dominio, transporte, interfaz y almacenamiento deben apuntar mediante contratos explícitos; las implementaciones deben poder sustituirse en los límites que ya necesita el producto. Introduce una abstracción cuando resuelva una necesidad concreta y justificada; evita capas e interfaces sin propósito comprobable.
-- Mantén reglas de negocio deterministas en `src/domain`. La coordinación de operaciones, validación de precondiciones e invariantes pertenece al dominio; HTTP/MCP adapta entradas y salidas; `src/storage` ejecuta consultas y conserva datos. No dupliques reglas entre estas fronteras.
-- Mantén conceptualmente claros los contratos compartidos de dominio, la validación y la representación de transporte. No es obligatorio duplicar tipos o archivos si una misma definición satisface esos límites; no cambies un contrato persistido o público por conveniencia de organización.
-- Usa funciones pequeñas con nombres que expresen intención, retornos tempranos para errores y tipos de unión para resultados con estados distintos. Evita booleanos posicionales ambiguos, mutación compartida accidental, duplicación y comentarios que solo repitan el código.
-- Extrae un módulo cuando tenga una responsabilidad identificable, un límite de cambio estable y dependencias claras; el tamaño por líneas por sí solo no justifica una división.
+- Apply SOLID where it serves concrete responsibilities: each module should have one primary reason to change; dependencies between domain, transport, interface, and storage should point through explicit contracts; implementations should be replaceable at boundaries the product actually needs. Add an abstraction only when it solves a justified need; avoid layers and interfaces without a demonstrable purpose.
+- Keep deterministic business rules in `src/domain`. The domain owns operation coordination, precondition validation, and invariants; HTTP/MCP adapts inputs and outputs; `src/storage` runs queries and preserves data. Do not duplicate rules across these boundaries.
+- Keep shared domain contracts, validation, and transport representation conceptually clear. Do not duplicate types or files when one definition serves those boundaries; do not change a persisted or public contract for organizational convenience.
+- Use small, intention-revealing functions, early returns for errors, and union types for distinct result states. Avoid ambiguous positional booleans, accidental shared mutation, duplication, and comments that merely repeat code.
+- Extract a module when it has a recognizable responsibility, stable change boundary, and clear dependencies. Line count alone does not justify a split.
 
-### TypeScript, JavaScript y nombres
+### TypeScript, JavaScript, and Names
 
-- Conserva `strict: true`, ESM y los modos de resolución ya configurados. Prefiere `unknown` a `any`, estrechamiento explícito, tipos derivados de contratos existentes y `import type` para dependencias exclusivamente tipadas. No suprimas errores del compilador sin una justificación local documentada.
-- Escribe JavaScript moderno y ESM en `.mjs`; usa `async`/`await` y propaga errores con su causa cuando la operación sea asíncrona. No conviertas errores inesperados en éxitos ni ocultes fallos de limpieza.
-- Usa `PascalCase` para tipos, clases y componentes; `camelCase` para valores, funciones y métodos; `UPPER_SNAKE_CASE` solo para constantes globales realmente inmutables. Los nombres de archivo usan `kebab-case` y describen la responsabilidad concreta.
-- Mantén identificadores, nombres de archivo y mensajes técnicos del protocolo en inglés. Escribe en español la documentación técnica del código y la documentación de producto existente.
-- Evita magic strings y magic numbers que representen estados, contratos, reglas, restricciones o configuraciones significativas. Prefiere constantes tipadas y tipos derivados cuando permitan mantener una única fuente de verdad.
-- Centraliza valores según su responsabilidad y ámbito de uso, con nombres que expresen intención y unidades cuando corresponda. Distingue restricciones funcionales de configuraciones operativas.
-- No agrupes constantes inconexas en archivos globales genéricos ni sustituyas literales triviales suficientemente expresivos. No modifiques valores serializados ni contratos públicos por razones de refactorización.
+- Preserve `strict: true`, ESM, and the configured module-resolution modes. Prefer `unknown` over `any`, explicit narrowing, types derived from existing contracts, and `import type` for type-only dependencies. Do not suppress compiler errors without a documented local justification.
+- Write modern JavaScript and ESM in `.mjs`; use `async`/`await` and preserve causes when propagating asynchronous errors. Do not turn unexpected errors into success or hide cleanup failures.
+- Use `PascalCase` for types, classes, and components; `camelCase` for values, functions, and methods; and `UPPER_SNAKE_CASE` only for truly immutable global constants. Use `kebab-case` filenames that describe their responsibility.
+- Keep identifiers, filenames, and technical protocol messages in English. Write code documentation and product documentation in English.
+- Avoid magic strings and numbers representing states, contracts, rules, constraints, or configuration. Prefer typed constants and derived types when they preserve a single source of truth.
+- Centralize values according to responsibility and scope, using names that express intent and units where relevant. Distinguish functional constraints from operational configuration.
+- Do not group unrelated constants in generic global files or replace clear trivial literals. Do not change serialized values or public contracts for refactoring convenience.
 
-### Documentación del código
+### Code Documentation
 
-- Usa TSDoc en todo archivo TypeScript o TSX y JSDoc en JavaScript cuando aporte propósito, contrato o tipos. Cada módulo comienza con un bloque de documentación en español que explica su responsabilidad y los límites relevantes.
-- Documenta todas las clases, constructores, interfaces y tipos relevantes, funciones declaradas, componentes, custom hooks y métodos públicos y privados. En declaraciones sencillas basta una frase concisa. Explica parámetros y resultados cuando no sean obvios; añade precondiciones, invariantes, errores, efectos secundarios, concurrencia, límites transaccionales y ciclo de vida de recursos cuando apliquen.
-- Los comentarios dentro de una función se reservan para decisiones o restricciones no evidentes, especialmente orden de operaciones, reintentos, limpieza, compatibilidad y seguridad. Actualiza o elimina comentarios que contradigan el comportamiento.
-- Documenta fixtures y simulaciones en el propio archivo o junto a su constructor: datos ficticios, comportamiento modelado, límites y diferencias respecto del host real. Cada prueba describe el comportamiento o invariante que protege mediante su nombre y aserciones; explica solo la preparación no obvia.
-- En scripts y configuraciones documenta propósito, entradas, salidas, efectos sobre archivos/procesos y condiciones de ejecución. En SQL complejo explica el invariante de dominio que consulta o protege, no la sintaxis SQL línea por línea.
-- No dupliques en comentarios reglas de dominio ya explicadas en `ARCHITECTURE.md`, instrucciones de operación de `README.md` ni el procedimiento de uso de una skill. Enlaza o resume solo el detalle que necesita quien mantiene el código local.
+- Use TSDoc in TypeScript/TSX and JSDoc in JavaScript when it adds purpose, contract, or type information. Begin each module with an English block explaining its responsibility and relevant boundaries.
+- Document relevant classes, constructors, interfaces, and types, as well as declared functions, components, custom hooks, and public or private methods. A concise sentence is sufficient for simple declarations. Explain non-obvious parameters and results; include preconditions, invariants, errors, side effects, concurrency, transaction boundaries, and resource lifecycles where relevant.
+- Reserve comments inside functions for non-obvious decisions or constraints, especially operation order, retries, cleanup, compatibility, and security. Update or remove comments that contradict behavior.
+- Document fixtures and simulations in the file or next to their construction: synthetic data, modeled behavior, limits, and differences from a real host. Name each test for the behavior or invariant it protects; explain only non-obvious setup.
+- In scripts and configuration, document purpose, inputs, outputs, file/process effects, and execution conditions. For complex SQL, explain the domain invariant it queries or protects rather than SQL syntax line by line.
+- Do not duplicate domain rules already explained in `ARCHITECTURE.md`, operating instructions from `README.md`, or skill usage procedures. Link to or summarize only the context needed by the local maintainer.
 
-### React y panel
+### React and Panel
 
-- Mantén componentes enfocados en composición y presentación. Extrae componentes o hooks cuando encapsulen estado, ciclo de vida, integración con el host o una región visual con cohesión propia; mantén el estado en el ancestro común mínimo que coordine a sus consumidores.
-- Los custom hooks empiezan con `use`, llaman hooks solo en el nivel superior y exponen una API tipada pequeña. Cada componente conserva su estado visual local; evita que un hook de sesión asuma decisiones de presentación.
-- Usa `useEffect` para sincronizar con sistemas externos y proporciona limpieza simétrica para listeners, timers, suscripciones y transportes. Incluye todas las dependencias reactivas. Si el efecto depende de una acción del usuario, ejecuta esa acción desde el manejador; deriva durante el render los valores calculables desde props o estado, sin duplicarlos mediante efectos.
-- Prefiere estado local controlado y datos derivados. Usa `useMemo`/`useCallback` cuando aporten un beneficio medido o una estabilidad referencial necesaria y justificada. No definas componentes dentro de otros componentes ni agregues una capa de estado global para datos limitados al panel.
-- Conserva accesibilidad semántica: controles nativos, nombres accesibles, foco predecible y estados anunciados. No introduzcas SSR, Next.js, server components ni APIs del framework que el producto no usa.
-- La skill local `vercel-react-best-practices` se consulta selectivamente para riesgos reales del panel (efectos, estado derivado, renders o bundle); no convierte sus reglas específicas de Next.js en requisitos del producto. Distingue en los informes si Codex mostró la skill en su inventario y si se leyó/invocó expresamente: lo primero no acredita lo segundo.
+- Keep components focused on composition and presentation. Extract components or hooks when they encapsulate state, lifecycle, host integration, or a cohesive visual region; keep state in the smallest common ancestor coordinating its consumers.
+- Name custom hooks with `use`, call hooks only at the top level, and expose a small typed API. Keep visual state in its component; do not make a session hook assume presentation decisions.
+- Use `useEffect` to synchronize with external systems and provide symmetric cleanup for listeners, timers, subscriptions, and transports. Include all reactive dependencies. If an effect depends on user action, run that action in its handler; derive render-calculable values during render rather than duplicating them with effects.
+- Prefer controlled local state and derived data. Use `useMemo`/`useCallback` when they provide measured benefit or required referential stability. Do not define components inside other components or add global state for data limited to the panel.
+- Preserve semantic accessibility: native controls, accessible names, predictable focus, and announced states. Do not introduce SSR, Next.js, server components, or framework APIs the product does not use.
+- Consult the local `vercel-react-best-practices` skill selectively for real panel risks (effects, derived state, renders, or bundle size); its Next.js-specific rules do not become product requirements. In reports, distinguish whether Codex listed the skill from whether it was explicitly read or applied; listing alone is not evidence of use.
 
-### Node.js, errores, concurrencia y seguridad
+### Node.js, Errors, Concurrency, and Security
 
-- Mantén el código bloqueante fuera de rutas críticas de I/O salvo que la API síncrona sea una decisión explícita y acotada, como el adaptador `node:sqlite` actual. No mantengas recursos abiertos más allá de su propietario; el propietario define cierre, abortado y manejo de errores.
-- Conserva las causas originales al traducir errores. Convierte a errores de dominio/protocolo solo los casos conocidos; no expongas rutas, metadatos privados, SQL ni secretos en respuestas o diagnósticos.
-- Define explícitamente quién puede modificar cada estado compartido y qué revisión/clave de idempotencia protege una operación concurrente. Reintenta solo errores transitorios identificados, con límite y cancelación, y únicamente después de abandonar la transacción anterior.
-- Valida datos en los límites de confianza. Mantén las restricciones de loopback, `Host`, `Origin`, límites de cuerpo y aislamiento de contexto. No agregues acceso de red o privilegios por defecto.
-- Para listeners, conexiones, timers, streams y procesos hijos, documenta el propietario y libera recursos tanto en éxito como en error, incluyendo el arranque parcial.
+- Keep blocking code out of critical I/O paths unless synchronous APIs are an explicit, contained decision, such as the current `node:sqlite` adapter. Do not retain resources beyond their owner; the owner defines closing, aborting, and error handling.
+- Preserve original causes when translating errors. Convert only known cases into domain/protocol errors; do not expose paths, private metadata, SQL, or secrets in responses or diagnostics.
+- Define who may change shared state and which revision or idempotency key protects each concurrent operation. Retry only identified transient errors, with a limit and cancellation, and only after leaving the prior transaction.
+- Validate data at trust boundaries. Preserve loopback, `Host`, `Origin`, body-size, and context-isolation restrictions. Do not add network access or privileges by default.
+- For listeners, connections, timers, streams, and child processes, document ownership and release resources on both success and failure, including partial startup.
 
-### Dominio, SQLite y persistencia
+### Domain, SQLite, and Persistence
 
-- Usa tipos de contratos en los límites de almacenamiento; valida JSON persistido antes de devolverlo al dominio. Convierte tipos de SQLite de manera explícita y comprueba rangos enteros antes de asumir precisión de `number`.
-- Usa parámetros enlazados para valores SQL. No interpoles valores externos en consultas; la interpolación de identificadores solo es admisible para valores internos constantes y revisados.
-- El límite de cada transacción debe ser visible en el método que coordina la operación. Una escritura completa, su selección asociada y su revisión deben conservar la atomicidad e idempotencia actuales. No hagas `await` mientras una transacción síncrona está abierta.
-- Separa en futuras refactorizaciones las reglas de negocio del mecanismo de transacción solo si puede preservarse el orden atómico mediante una interfaz explícita. El adaptador SQLite es responsable de conexión, migraciones, consultas, conversión/validación de filas y errores del motor; esas responsabilidades pueden distribuirse internamente si un límite de cambio concreto lo justifica y se conservan las garantías transaccionales.
-- Toda migración es incremental y conserva datos e historial existentes. Las consultas con JSON, orden/paginación o restricciones de seguridad documentan el invariante que implementan.
+- Use contract types at storage boundaries; validate persisted JSON before returning it to the domain. Convert SQLite values explicitly and check integer ranges before assuming `number` precision.
+- Bind SQL values as parameters. Do not interpolate external values into queries; interpolate identifiers only when they are internal, constant, and reviewed.
+- Make each transaction boundary visible in the coordinating method. A complete write, its associated selection, and its revision must retain current atomicity and idempotency. Do not `await` while a synchronous transaction is open.
+- Separate business rules from the transaction mechanism in a future refactor only if an explicit interface can preserve atomic ordering. The SQLite adapter owns connections, migrations, queries, row conversion/validation, and engine errors; those responsibilities may be split internally when a concrete change boundary justifies it and transaction guarantees remain intact.
+- Keep migrations incremental and preserve existing data and history. Document the invariant implemented by queries involving JSON, ordering/pagination, or security restrictions.
 
-### Pruebas, scripts y organización
+### Tests, Scripts, and Organization
 
-- Organiza las pruebas por tipo y responsabilidad: unitarias para reglas puras del dominio; integración para MCP, transacciones, migraciones y persistencia; transporte para listeners y ciclo de vida; navegador para interacciones visibles del panel. Aísla fixtures y helpers por suite y no compartas estado mutable entre casos.
-- Cada prueba verifica un resultado observable y un invariante. Las pruebas de SQLite usan bases temporales o en memoria; las de transporte usan puertos asignados por el sistema; las simulaciones de navegador indican qué API del host representan. Ninguna prueba se conecta a un servicio real salvo autorización explícita.
-- Ubica scripts de construcción y empaquetado en `scripts/`; los benchmarks y sus resúmenes reproducibles deben quedar agrupados bajo `scripts/benchmarks/` si una futura reorganización lo aprueba. Sus salidas permanecen en `dist/` u otros directorios ignorados y nunca se versionan como evidencia accidental.
-- No mezcles suites unitarias, de integración y navegador en un archivo si sus fixtures, recursos o causas de fallo son independientes. Divide suites por responsabilidad demostrable, no por umbrales de líneas.
-- Antes de aceptar una reorganización, actualiza de forma conjunta `tsconfig*.json`, scripts de `package.json`, rutas relativas de imports/fixtures, referencias en `README.md` y `ARCHITECTURE.md`, scripts de build/staging/benchmark, exclusiones de `.gitignore` y cualquier selección de archivos de empaquetado. Comprueba que el paquete siga incluyendo solo sus artefactos públicos previstos.
-- Para cambios de código ejecuta la compilación y las pruebas afectadas por el límite modificado. Para esta verificación no se requieren dependencias nuevas: usa las herramientas ya declaradas. No repitas validaciones funcionales recientes si el cambio es solo documental y no las afecta.
+- Organize tests by type and responsibility: unit tests for pure domain rules; integration tests for MCP, transactions, migrations, and persistence; transport tests for listeners and lifecycle; browser tests for visible panel interactions. Isolate fixtures and helpers by suite and do not share mutable state between cases.
+- Each test verifies an observable outcome and an invariant. SQLite tests use temporary or in-memory databases; transport tests use system-assigned ports; browser simulations identify the host API they represent. No test connects to a real service unless explicitly authorized.
+- Keep build and packaging scripts under `scripts/`; benchmark scripts and reproducible summaries belong under `scripts/benchmarks/` if an approved reorganization places them there. Keep outputs under ignored `dist/` or other ignored directories and never version them accidentally.
+- Do not combine unit, integration, and browser suites in one file when their fixtures, resources, or failure causes are independent. Split by demonstrable responsibility, not line-count thresholds.
+- Before accepting a reorganization, update `tsconfig*.json`, `package.json` scripts, relative imports/fixture paths, references in `README.md` and `ARCHITECTURE.md`, build/staging/benchmark scripts, `.gitignore`, and any packaging file selection together. Verify that packaging still includes only its intended public artifacts.
+- For code changes, run the build and tests affected by the changed boundary. No new dependencies are needed for these checks; use the tools already declared. Do not repeat recent functional checks for documentation-only changes that do not affect them.

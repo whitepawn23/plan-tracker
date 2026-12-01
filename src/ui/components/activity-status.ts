@@ -1,16 +1,16 @@
-/** Presentación localizada de estados compartidos por el resumen y la lista de actividades. */
+/** Status labels shared by the activity summary and activity list. */
 import { ActivityStatus } from "../../domain/activity-status.js";
 import type { Plan } from "../../domain/contracts.js";
 
-/** Metadatos visuales y etiquetas en español para todos los estados del dominio. */
+/** Visual metadata and labels for every domain activity status. */
 export const activityStatuses = {
-  [ActivityStatus.Completed]: { label: "Completada", plural: "completadas", icon: "✓" },
-  [ActivityStatus.InProgress]: { label: "En ejecución", plural: "en ejecución", icon: "◐" },
-  [ActivityStatus.Deferred]: { label: "Aplazada", plural: "aplazadas", icon: "◷" },
-  [ActivityStatus.Pending]: { label: "Pendiente", plural: "pendientes", icon: "○" },
-  [ActivityStatus.Blocked]: { label: "Bloqueada", plural: "bloqueadas", icon: "!" },
-  [ActivityStatus.Cancelled]: { label: "Cancelada", plural: "canceladas", icon: "×" },
+  [ActivityStatus.Completed]: { label: "Completed", plural: "completed", icon: "✓" },
+  [ActivityStatus.InProgress]: { label: "In progress", plural: "in progress", icon: "◐" },
+  [ActivityStatus.Deferred]: { label: "Deferred", plural: "deferred", icon: "◷" },
+  [ActivityStatus.Pending]: { label: "Pending", plural: "pending", icon: "○" },
+  [ActivityStatus.Blocked]: { label: "Blocked", plural: "blocked", icon: "!" },
+  [ActivityStatus.Cancelled]: { label: "Cancelled", plural: "cancelled", icon: "×" },
 } satisfies Record<Plan["activities"][number]["status"], { label: string; plural: string; icon: string }>;
 
-/** Formatea porcentajes para la configuración regional española del panel. */
-export const formatPercent = new Intl.NumberFormat("es", { style: "percent", maximumFractionDigits: 1 });
+/** Formats percentages using the product's English base locale. */
+export const formatPercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });

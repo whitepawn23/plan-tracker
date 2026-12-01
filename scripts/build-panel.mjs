@@ -1,6 +1,6 @@
 /**
- * Construye el artefacto público `dist/panel.html` desde React y CSS del repo.
- * Requiere build de Node actual y escribe únicamente dentro de `dist`.
+ * Builds the public `dist/panel.html` artifact from the repository's React and CSS sources.
+ * Requires the current Node build and writes only under `dist`.
  */
 import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";

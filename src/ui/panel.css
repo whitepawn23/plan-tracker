@@ -1,9 +1,8 @@
 /*
- * Estilos del recurso del panel. Los tokens de color aceptan el esquema del
- * navegador y los atributos data-theme del host; las secciones siguientes
- * agrupan layout, componentes, jerarquía de actividades y focos accesibles.
- * Los selectores de estado comparten variables para que lista y resumen usen
- * la misma codificación visual sin repetir colores por cada elemento.
+ * Styles for the panel resource. Color tokens support the browser color scheme
+ * and host data-theme attributes; the sections below group layout, components,
+ * activity hierarchy, and accessible focus. Status selectors share variables
+ * so the list and summary use the same visual encoding without repeated colors.
  */
 :root {
   color-scheme: light dark;
@@ -22,7 +21,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
-/* Estructura general y superficie del selector/configuración. */
+/* General structure and selector/settings surface. */
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--fg); background: transparent; }
 main { max-width: 640px; margin-inline: auto; padding: 16px; }
@@ -44,6 +43,7 @@ main { max-width: 640px; margin-inline: auto; padding: 16px; }
 .toolbar .icon-button { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; border-color: transparent; background: transparent; }
 .toolbar .icon-button:enabled:hover, .toolbar .icon-button:enabled:active { background: var(--surface); }
 .panel-view, .settings { margin-top: 12px; }
+.settings { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .plan-picker { position: relative; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
 .plan-picker .picker-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -84,15 +84,25 @@ main { max-width: 640px; margin-inline: auto; padding: 16px; }
 @media (forced-colors: active) { .switch-row input { appearance: auto; } .switch-row input::before { content: none; } }
 .technical-reference { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .settings-view { min-height: 100vh; display: flex; flex-direction: column; }
-.about { border-top: 1px solid var(--border); padding-top: 8px; }
-.about h2 { margin: 0 0 10px; font-size: 1rem; }
-.about-brand { display: flex; align-items: center; gap: 8px; }
-.about-version { margin: 6px 0 0 32px; color: var(--muted); font-size: 12px; }
-.about-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
-.about-links a { color: var(--blue); padding-block: 3px; }
+.about { width: min(100%, 260px); margin-block-start: auto; align-self: flex-end; }
+.about-brand { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.about-brand .brand-mark { flex: 0 0 40px; width: 40px; height: 40px; }
+.about-brand-copy { min-width: 0; }
+.about-brand-copy strong { font-size: 1.2rem; }
+.about-version { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.about-links { display: grid; width: min(100%, 180px); gap: 4px; margin: 16px 0 0 auto; }
+.about-links a {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) 12px; align-items: center; gap: 8px;
+  min-height: 28px; color: var(--muted); text-decoration: none; opacity: .82;
+  transition: opacity 120ms ease;
+}
+.about-links a:hover { opacity: 1; }
+.resource-icon, .link-chevron { display: block; width: 18px; height: 18px; color: currentColor; }
+.resource-icon { justify-self: start; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.link-chevron { justify-self: end; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .advanced form { margin-bottom: 8px; }
 
-/* Estado de conexión, progreso general y jerarquía de actividades. */
+/* Connection state, overall progress, and activity hierarchy. */
 .connection { display: flex; align-items: center; gap: 7px; color: var(--muted); margin: 7px 0 17px; font-size: 12px; }
 h1 { font-size: 1.26rem; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
 .progress-meta { margin-top: 8px; color: var(--muted); font-size: 12px; }
@@ -157,7 +167,7 @@ button:disabled { cursor: default; color: var(--muted); opacity: .65; }
 .subactivities .activity-icon { flex-basis: 9px; font-size: 12px; }
 .derived-reason { font-weight: 400; }
 
-/* Indicadores visibles de foco y datos de medición tabulares. */
+/* Visible focus indicators and tabular measurement data. */
 :is(button, summary, input, .about-links a):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .readings li + li { margin-top: 5px; }
 .readings span { display: block; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

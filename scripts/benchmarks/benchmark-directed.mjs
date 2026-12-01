@@ -1,4 +1,4 @@
-/** Ejecutor de escenarios dirigidos de estabilidad, contención, sondeo y diagnósticos. */
+/** Runs directed stability, contention, polling, and diagnostics scenarios. */
 import assert from 'node:assert/strict';
 import { fork, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +16,7 @@ assert(['soak', 'contention', 'polling', 'diagnostics', 'policy'].includes(mode)
 const dir = await mkdtemp(resolve('dist/bench-' + mode + '-'));
 const dbPath = join(dir, 'synthetic.sqlite');
 const output = join(dir, 'samples.ndjson');
-/** Añade un evento sintético con marca temporal a la muestra NDJSON de esta corrida. */
+/** Adds a synthetic timestamped event to this run's NDJSON sample. */
 const emit = (value) => appendFile(output, JSON.stringify({ at: new Date().toISOString(), ...value }) + '\n');
 let childOptions;
 const buildRoot = process.env.TRACKER_BENCHMARK_SERVER
@@ -50,7 +50,7 @@ const clients = [];
 const interval = 3500;
 const population = 32;
 const duration = 30 * 60 * 1000;
-/** Solicita al proceso servidor la medición de recursos de una fase. */
+/** Requests a phase resource measurement from the server process. */
 const sample = async (phase) => {
   const pending = once(child, 'message');
   const start = performance.now();
@@ -74,13 +74,13 @@ try {
     return result.structuredContent;
   };
   const create = async (entry, context, selection = 0) => (await ok(entry, context, 'plan_create', {
-    title: 'Plan sintético ' + selection, description: 'Datos aislados para mediciones.',
-    objective: 'Medir solicitudes del panel.', operationId: randomUUID(),
+    title: 'Synthetic plan ' + selection, description: 'Isolated measurement data.',
+    objective: 'Measure panel requests.', operationId: randomUUID(),
     expectedSelectionRevision: selection, replaceUnfinished: true,
-    activities: Array.from({ length: 4 }, (_, i) => ({ title: 'Actividad ' + i, description: 'Validar datos de prueba.' })),
+    activities: Array.from({ length: 4 }, (_, i) => ({ title: 'Activity ' + i, description: 'Validate synthetic data.' })),
   })).plan;
   const update = (plan) => ({ planId: plan.planId, expectedRevision: plan.revision, operationId: randomUUID(),
-    changes: [{ type: 'rename_activity', activityId: plan.activities[0].activityId, title: 'Cambio ' + plan.revision }] });
+    changes: [{ type: 'rename_activity', activityId: plan.activities[0].activityId, title: 'Change ' + plan.revision }] });
   const argsFor = (plan, catalog, revision = plan.revision) => ({
     planId: plan.planId, view: 'panel', includePlans: catalog, knownRevision: revision,
   });
@@ -158,7 +158,7 @@ try {
   if (mode === 'policy') {
     let plan = await create(0, 'policy');
     await create(1, 'independent');
-    // Libera el bloqueo externo a una hora fija aunque MCP ya haya rechazado la escritura.
+    // Releases the external lock at a fixed time even if MCP already rejected the write.
     for (let repetition = 1; repetition <= 3; repetition++) {
       for (const holdMs of [120, 1000, 4200, 5600]) {
         const locker = new DatabaseSync(dbPath);
@@ -239,7 +239,7 @@ try {
     await sample('after-clear');
   }
   if (mode === 'polling') {
-    // Rota condiciones entre rondas para distribuir efectos de posición.
+    // Rotates conditions across rounds to distribute position effects.
     const conditions = [false, true].flatMap(catalog => [false, true].flatMap(stale =>
       [false, true].map(changed => ({ catalog, stale, changed }))));
     for (const count of [32, 128]) {
@@ -261,7 +261,7 @@ try {
             assert.notEqual(alternate.planId, active);
             active = alternate.planId;
           } else {
-            // Mantiene el ritmo sin modificar el catálogo.
+            // Maintains cadence without modifying the catalog.
             await ok(0, context, 'plan_get', {});
           }
           const args = argsFor(plan, condition.catalog, condition.stale ? plan.revision - 1 : plan.revision);

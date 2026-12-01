@@ -1,43 +1,43 @@
-/** Presenta estado de conexión, problemas de lectura y aviso de snapshot antiguo. */
+/** Presents connection state, read problems, and stale-snapshot notices. */
 import type { Plan } from "../../domain/contracts.js";
 import type { Problem } from "../hooks/use-panel-session.js";
 
-/** Mensajes de estado del puente y el servicio para la interfaz en español. */
+/** Bridge and service status messages shown by the interface. */
 const problemMessages: Record<Problem, string> = {
-  bridge: "No se pudo conectar con el puente MCP Apps. Pulsa Actualizar para reintentar.",
-  bridge_unavailable: "El transporte del panel no se puede reutilizar. Vuelve a abrir el panel para restablecer la conexión.",
-  server: "No se pudo comunicar con el servidor MCP. Pulsa Actualizar para reintentar.",
-  contract: "La consulta o la respuesta del servidor es incompatible con el contrato del panel.",
-  missing: "No se encontró el plan. Comprueba su referencia o usa el vínculo del chat.",
-  unexpected: "Ocurrió un error inesperado al consultar el plan. Pulsa Actualizar para reintentar.",
+  bridge: "Could not connect to the MCP Apps bridge. Select Refresh to retry.",
+  bridge_unavailable: "The panel transport cannot be reused. Reopen the panel to restore the connection.",
+  server: "Could not communicate with the MCP server. Select Refresh to retry.",
+  contract: "The server request or response is incompatible with the panel contract.",
+  missing: "The plan was not found. Check its reference or follow the chat link.",
+  unexpected: "An unexpected error occurred while reading the plan. Select Refresh to retry.",
 };
 
-/** Estado mínimo necesario para mostrar salud de sesión y error vigente. */
+/** Minimum state needed to display session health and the current error. */
 export interface ConnectionStatusProps {
-  /** Problema clasificado por la sesión, si existe. */
+  /** Session-classified problem, if any. */
   problem?: Problem;
-  /** Indica que MCP Apps completó la conexión. */
+  /** Whether MCP Apps completed the connection. */
   ready: boolean;
-  /** Solicitud manual pendiente o en curso. */
+  /** Whether a manual request is pending or in progress. */
   manualBusy: boolean;
-  /** Controla la visibilidad del estado resumido. */
+  /** Controls visibility of the summarized status. */
   showConnection: boolean;
-  /** Snapshot visible que puede haber quedado antiguo tras un fallo. */
+  /** Visible snapshot that may be stale after a failure. */
   plan?: Plan;
 }
 
-/** Renderiza estado accesible sin modificar sesión, selección ni reintentos. */
+/** Renders accessible status without changing the session, selection, or retries. */
 export function ConnectionStatus({ problem, ready, manualBusy, showConnection, plan }: ConnectionStatusProps) {
   return <>
     {showConnection ? <div className="connection" role="status">
       <span aria-hidden="true" className={`dot ${problem === "bridge" || problem === "bridge_unavailable" || problem === "server" ? "blocked" : ready ? "completed" : "pending"}`} />
-      {problem === "bridge_unavailable" ? "Panel requiere reapertura"
-        : problem === "bridge" ? "Puente desconectado"
-        : problem === "server" ? "Servidor no disponible"
-        : ready ? "Conectado" : "Conectando"}
-      {manualBusy && " · Actualizando"}
-    </div> : manualBusy && <div className="connection" role="status">Actualizando</div>}
+      {problem === "bridge_unavailable" ? "Panel must be reopened"
+        : problem === "bridge" ? "Bridge disconnected"
+        : problem === "server" ? "Server unavailable"
+        : ready ? "Connected" : "Connecting"}
+      {manualBusy && " · Refreshing"}
+    </div> : manualBusy && <div className="connection" role="status">Refreshing</div>}
     {problem && <p className="notice" role="status">{problemMessages[problem]}
-      {plan && " El plan mostrado podría estar desactualizado."}</p>}
+      {plan && " The displayed plan may be out of date."}</p>}
   </>;
 }

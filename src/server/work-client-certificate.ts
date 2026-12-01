@@ -1,41 +1,41 @@
 /**
- * Valida la identidad del certificado cliente que entrega el proxy confiable.
- * Nginx valida TLS, vigencia, uso y cadena; esta función verifica además la
- * firma directa de la intermedia oficial y limita Work al SAN DNS publicado.
+ * Validates the client certificate identity supplied by the trusted proxy.
+ * Nginx validates TLS, validity, usage, and chain; this function additionally verifies the
+ * direct signature by the official intermediate and restricts Work to the published DNS SAN.
  */
 import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingHttpHeaders } from "node:http";
 
-/** SAN DNS exacto exigido por el cliente MCP de ChatGPT. */
+/** Exact DNS SAN required by the ChatGPT MCP client. */
 export const openAiMcpClientDnsName = "mtls.prod.connectors.openai.com";
-/** Límite defensivo para el certificado URL-escaped recibido por HTTP. */
+/** Defensive limit for the URL-escaped certificate received over HTTP. */
 const maximumEscapedCertificateLength = 12 * 1024;
-/** Huella SHA-256 de la CA intermedia oficial, no del certificado hoja. */
+/** SHA-256 fingerprint of the official intermediate CA, not the leaf certificate. */
 const officialIntermediateFingerprint = "DA:3D:8E:2E:32:EE:49:81:EA:11:52:C1:45:6F:86:6C:86:3D:BD:E2:FB:F4:F8:EB:A8:85:0D:F7:4B:65:68:16";
-/** Acepta un único bloque PEM y evita que OpenSSL ignore datos anexos. */
+/** Accepts one PEM block and prevents OpenSSL from ignoring trailing data. */
 const pemCertificatePattern = /^-----BEGIN CERTIFICATE-----\r?\n([A-Za-z0-9+/=\r\n]+)\r?\n-----END CERTIFICATE-----\r?\n?$/;
-/** Base64 canónico con padding opcional únicamente en el último grupo. */
+/** Canonical Base64 with optional padding only in the final group. */
 const base64CertificatePattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-/** Cabeceras que Nginx sobrescribe con el resultado TLS y certificado hoja. */
+/** Headers Nginx overwrites with the TLS result and leaf certificate. */
 export interface WorkClientCertificateHeaders {
-  /** Resultado de `$ssl_client_verify`; solo `SUCCESS` acredita la verificación TLS. */
+  /** `$ssl_client_verify` result; only `SUCCESS` verifies TLS. */
   verification: IncomingHttpHeaders["x-openai-client-verify"];
-  /** Certificado hoja URL-escaped de `$ssl_client_escaped_cert`. */
+  /** URL-escaped leaf certificate from `$ssl_client_escaped_cert`. */
   certificate: IncomingHttpHeaders["x-openai-client-cert"];
 }
 
-/** CA intermedia oficial cargada y validada antes de abrir listeners. */
+/** Official intermediate CA loaded and validated before opening listeners. */
 export type OpenAiMcpClientIssuer = X509Certificate;
 
 /**
- * Carga la CA intermedia oficial desde un PEM único y falla de forma cerrada.
- * Comprueba su identidad pública, condición CA y vigencia antes de iniciar el
- * listener; el bundle de Nginx continúa validando la cadena completa.
- * @param path Ruta operativa del certificado público de la CA intermedia.
- * @returns CA intermedia verificada para contrastar emisor y firma de la hoja.
- * @throws Si el archivo, PEM, CA, identidad o vigencia no son válidos.
+ * Loads the official intermediate CA from one PEM and fails closed.
+ * Checks its public identity, CA status, and validity before starting the
+ * listener; Nginx's bundle continues to validate the full chain.
+ * @param path Operational path to the public intermediate CA certificate.
+ * @returns Verified intermediate CA for checking the leaf issuer and signature.
+ * @throws If the file, PEM, CA, identity, or validity is invalid.
  */
 export async function loadOpenAiMcpClientIssuer(path: string): Promise<OpenAiMcpClientIssuer> {
   if (!path) throw new Error("OpenAI mTLS intermediate CA configuration is required.");
@@ -58,12 +58,12 @@ export async function loadOpenAiMcpClientIssuer(path: string): Promise<OpenAiMcp
 }
 
 /**
- * Comprueba el certificado hoja ya validado por Nginx para la ruta Work.
- * Rechaza listas de cabeceras, codificación inválida, PEM adicional, errores
- * X.509, emisor no autorizado, CN y coincidencias sin SAN DNS exacto.
- * @param headers Cabeceras internas sobrescritas por el proxy de confianza.
- * @returns `true` solo cuando Nginx verificó TLS, la hoja tiene firma directa
- * de la intermedia oficial y el SAN DNS coincide exactamente.
+ * Checks the leaf certificate already validated by Nginx for the Work route.
+ * Rejects header lists, invalid encoding, additional PEM blocks, errors
+ * X.509, an unauthorized issuer, CN, and matches without an exact DNS SAN.
+ * @param headers Internal headers overwritten by the trusted proxy.
+ * @returns `true` only when Nginx verified TLS and the leaf is directly signed
+ * by the official intermediate and the DNS SAN matches exactly.
  */
 export function hasOpenAiMcpClientIdentity(
   headers: WorkClientCertificateHeaders,

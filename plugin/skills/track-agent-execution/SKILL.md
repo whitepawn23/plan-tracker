@@ -5,7 +5,7 @@ description: Use Plan Tracker to create, maintain, and display persistent work p
 
 # Track agent execution
 
-Use Plan Tracker with synthetic data only. In Codex, the primary agent tracks execution with `plan_*` and avoids a duplicate `update_plan` checklist. Use a Plan Mode proposal as input once execution starts.
+Use Plan Tracker with synthetic data only. Write plan content in the user's language unless they explicitly request another language. Preserve the user's wording and Unicode content. In Codex, the primary agent tracks execution with `plan_*` and avoids a duplicate `update_plan` checklist. Use a Plan Mode proposal as input once execution starts.
 
 ## Find the plan
 

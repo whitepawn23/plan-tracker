@@ -1,19 +1,38 @@
 /**
- * Ejecuta interacciones visibles del bundle en Chromium con un host MCP
- * simulado. Usa un perfil temporal; `--benchmark` selecciona el host de medición.
+ * Runs visible bundle interactions in Chromium with an MCP
+ * simulation. Uses a temporary profile; `--benchmark` selects the measurement host.
  */
 import { spawn } from "node:child_process";
-import { readFile, mkdtemp, realpath, rm } from "node:fs/promises";
+import { readFile, mkdtemp, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const browserPath = process.argv[2] ?? process.env.CHROMIUM_PATH;
 if (!browserPath) throw new Error("Pass the path to a Chromium browser or set CHROMIUM_PATH.");
 const benchmark = process.argv.includes("--benchmark");
+const captureIndex = process.argv.indexOf("--capture");
+const captureMode = captureIndex < 0 ? undefined : process.argv[captureIndex + 1];
+if (captureMode && !["main", "settings"].includes(captureMode)) {
+  throw new Error("Capture mode must be `main` or `settings`.");
+}
+const themeIndex = process.argv.indexOf("--theme");
+const captureTheme = themeIndex < 0 ? "dark" : process.argv[themeIndex + 1];
+if (captureMode && !["light", "dark"].includes(captureTheme)) {
+  throw new Error("Capture theme must be `light` or `dark`.");
+}
+if (!captureMode && themeIndex >= 0) throw new Error("`--theme` requires `--capture`.");
+const outputIndex = process.argv.indexOf("--out");
+const outputPath = outputIndex >= 0 ? process.argv[outputIndex + 1] : undefined;
+const capturePath = captureMode
+  ? resolve(outputPath ?? `docs/screenshots/panel-${captureMode}${captureMode === "settings" && captureTheme === "light" ? "-light" : ""}.png`)
+  : undefined;
+if (captureMode && outputIndex >= 0 && !outputPath) {
+  throw new Error("Pass a file path after `--out`.");
+}
 
 const files = {
   "/": await readFile(new URL(benchmark ? "../../scripts/benchmarks/benchmark-panel.html" : "panel-host.html", import.meta.url)),
@@ -24,13 +43,13 @@ files["/panel-hosted"] = files["/panel"].toString().replace("<script>",
   "<script>window.openai = parent.createWidgetBridge();</script><script>");
 const diagnostics = [];
 const browserOutput = [];
-/** Retiene una ventana acotada de diagnósticos para fallos de navegador. */
+/** Retains a bounded diagnostic window for browser failures. */
 const record = (entries, message) => {
   entries.push(message);
   if (entries.length > 20) entries.shift();
 };
 const instrumentation = `<script>
-  /** Reenvía errores del bundle al proceso de pruebas por HTTP local. */
+  /** Forwards bundle errors to the test process over local HTTP. */
   function report(kind, message) {
     fetch("/diagnostic", { method: "POST", body: kind + "\\n" + message, keepalive: true }).catch(() => {});
   }
@@ -48,7 +67,7 @@ files["/panel-probed"] = files["/panel"].replace("<body>",
 if (!benchmark) {
   const { version } = JSON.parse(files["/package.json"].toString());
   const panelSourcePath = fileURLToPath(new URL("../../src/ui/panel.tsx", import.meta.url));
-  // Inyecta un error del SDK tras una respuesta RPC real; los errores JSON-RPC del cable usan códigos numéricos.
+  // Injects an SDK error after a real RPC response; wire-level JSON-RPC errors use numeric codes.
   const { outputFiles } = await build({
     stdin: {
       contents: `
@@ -56,7 +75,7 @@ if (!benchmark) {
         import "./src/ui/panel.tsx";
         const callServerTool = App.prototype.callServerTool;
         const close = App.prototype.close;
-        /** Inyecta fallos de cierre del transporte para comprobar la contención. */
+        /** Injects transport close failures to check containment. */
         App.prototype.close = async function (...args) {
           parent.recordPanelCloseAttempt();
           const mode = parent.takePanelCloseFailureMode();
@@ -65,7 +84,7 @@ if (!benchmark) {
           if (mode === "after-cleanup") throw new Error("Injected close failure after SDK cleanup");
           return result;
         };
-        /** Inserta el error de SDK solicitado después de una respuesta de herramienta. */
+        /** Injects the requested SDK error after a tool response. */
         App.prototype.callServerTool = async function (...args) {
           const result = await callServerTool.apply(this, args);
           if (parent.failPanelRead()) throw Object.assign(new Error("Injected bridge loss"), { code: "CONNECTION_CLOSED" });
@@ -136,10 +155,11 @@ try {
           response.end();
           reject(error);
         }
-      } else if (Object.hasOwn(files, request.url)) {
-        response.setHeader("Content-Type", request.url === "/package.json"
+      } else if (Object.hasOwn(files, new URL(request.url, "http://localhost").pathname)) {
+        const path = new URL(request.url, "http://localhost").pathname;
+        response.setHeader("Content-Type", path === "/package.json"
           ? "application/json" : "text/html; charset=utf-8");
-        response.end(files[request.url]);
+        response.end(files[path]);
       } else {
         response.writeHead(404).end();
       }
@@ -147,20 +167,30 @@ try {
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+  if (capturePath) await mkdir(dirname(capturePath), { recursive: true });
   browser = spawn(browserPath, [
     "--headless", "--disable-background-timer-throttling", "--no-first-run",
     "--no-default-browser-check", "--enable-logging=stderr", `--user-data-dir=${profile}`,
-    `http://127.0.0.1:${server.address().port}/`,
+    ...(capturePath ? [`--window-size=500,800`, `--virtual-time-budget=2000`, `--screenshot=${capturePath}`] : []),
+    `http://127.0.0.1:${server.address().port}/${captureMode ? `?capture=${captureMode}&theme=${captureTheme}` : ""}`,
   ], { stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [browser.stdout, browser.stderr]) {
     stream.setEncoding("utf8").on("data", (chunk) => record(browserOutput, chunk.trim()));
   }
   exited = once(browser, "exit");
-  const checks = await Promise.race([
-    result,
-    exited.then(([code]) => { throw new Error(`Chromium exited before reporting results (${code}).`); }),
-  ]);
-  for (const check of checks) console.log(`✔ ${check}`);
+  if (capturePath) {
+    const [code] = await exited;
+    if (code !== 0) throw new Error(`Chromium exited with status ${code} during screenshot capture.`);
+    const image = await stat(capturePath);
+    if (image.size === 0) throw new Error("Chromium produced an empty screenshot.");
+    console.log(`Screenshot saved to ${capturePath} (${image.size} bytes)`);
+  } else {
+    const checks = await Promise.race([
+      result,
+      exited.then(([code]) => { throw new Error(`Chromium exited before reporting results (${code}).`); }),
+    ]);
+    for (const check of checks) console.log(`✔ ${check}`);
+  }
 } catch (error) {
   console.error(["Host requests and JavaScript errors", ...diagnostics,
     "Chromium output", ...browserOutput].join("\n"));

@@ -1,4 +1,4 @@
-/** Aplica lotes ordenados de cambios de actividad sobre estructuras de propiedad local. */
+/** Applies ordered batches of activity changes to locally owned structures. */
 import { randomUUID } from "node:crypto";
 import { ActivityStatus, isTerminalStatus } from "./activity-status.js";
 import { ActivityChangeType } from "./activity-change-type.js";
@@ -8,41 +8,41 @@ import { summarizeActivities } from "./activity-hierarchy.js";
 import { PlanError } from "./plan-error.js";
 import type { Plan, UpdateInput } from "./contracts.js";
 
-/** Una acción de actividad derivada directamente del esquema de actualización. */
+/** Activity action inferred directly from the update schema. */
 export type ActivityChange = UpdateInput["changes"][number];
 
-/** Resultado de la aplicación ordenada con jerarquía y progreso ya derivados. */
+/** Ordered application result with hierarchy and progress already derived. */
 export type ActivityUpdate = ReturnType<typeof summarizeActivities>;
 
 /**
- * Aplica cambios en orden a una copia de las actividades y valida invariantes finales.
- * Reabrir solo admite actividades terminales y limpia motivos; aplazadas solo pueden
- * continuar a aplazado, pendiente o en curso. Bloqueos/aplazamientos requieren su
- * motivo exclusivo. Los padres derivan estado/progreso de sus hijos y solo puede
- * quedar una hoja en curso. La atomicidad persistente la aporta PlanStore.
- * No modifica el array ni los objetos de `previousActivities`. Crea un array y copias superficiales
- * de sus actividades; los valores objeto anidados conservan referencias compartidas con la entrada.
- * El lote muta solo propiedades superiores de las copias y nunca los valores anidados. El resultado
- * posee nuevas actividades superiores, aunque sus valores anidados pueden seguir compartidos; un
- * consumidor que los mute también mutaría esos valores de entrada. `randomUUID()` asigna IDs nuevos,
- * por lo que las incorporaciones no son estrictamente deterministas.
- * @param previousActivities Actividades del snapshot vigente.
- * @param changes Acciones ya validadas sintácticamente, en el orden solicitado.
- * @param historicalWork IDs de raíces sin hijos que registraron trabajo en revisiones anteriores.
- * @returns Actividades ordenadas, hojas ejecutables y progreso derivado del lote.
- * @throws {PlanError} Cuando una acción referencia datos inválidos o rompe una regla de dominio.
+ * Applies changes in order to a copy of the activities and validates final invariants.
+ * Reopening is allowed only for terminal activities and clears their reasons; deferred
+ * activities can resume only as deferred, pending, or in progress. Blocked and deferred
+ * statuses require their corresponding reason. Parents derive status and progress from
+ * their children, and at most one leaf can be in progress. PlanStore provides persistence atomicity.
+ * Does not modify the `previousActivities` array or its objects. It creates a new array and shallow
+ * copies of its activities; nested object values retain shared references to the input.
+ * The batch mutates only top-level properties on the copies, never nested values. The result
+ * owns new top-level activities, although nested values may remain shared; a consumer that mutates
+ * them would also mutate the input values. `randomUUID()` assigns new IDs, so additions are not
+ * strictly deterministic.
+ * @param previousActivities Activities from the current snapshot.
+ * @param changes Syntactically validated actions in requested order.
+ * @param historicalWork IDs of childless roots with recorded work in earlier revisions.
+ * @returns Ordered activities, executable leaves, and progress derived from the batch.
+ * @throws {PlanError} If an action references invalid data or violates a domain rule.
  */
 export function applyActivityChanges(
   previousActivities: Plan["activities"],
   changes: ActivityChange[],
   historicalWork: ReadonlySet<string>,
 ): ActivityUpdate {
-  // Esta copia es la única estructura que las acciones del lote pueden mutar.
+  // This copy is the only structure that batch actions may mutate.
   const activities = previousActivities.map((activity) => ({ ...activity }));
   const byId = new Map(activities.map((activity) => [activity.activityId, activity]));
   const stagedWork = new Set<string>();
 
-  /** @param id UUID que debe identificar una raíz existente del lote. */
+  /** @param id UUID that must identify an existing root in the batch. */
   function root(id: string) {
     const parent = byId.get(id);
     if (!parent || parent.parentActivityId) {

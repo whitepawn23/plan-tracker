@@ -1,39 +1,39 @@
 /**
- * Resuelve metadatos MCP no confiables a claves opacas de contexto. Las claves
- * HMAC separan Work y Codex sin persistir identificadores del host en claro.
+ * Resolves untrusted MCP metadata to opaque context keys. HMAC keys
+ * separate Work and Codex without persisting host identifiers in plaintext.
  */
 import { createHmac } from "node:crypto";
 import { PlanError } from "../domain/plan-error.js";
 import { PlanErrorCode } from "../domain/plan-error.js";
 
-/** Entrada de transporte cuya clave de contexto se resuelve. */
+/** Transport entry whose context key is resolved. */
 export type McpEntry = "work" | "codex";
 
-/** Límite de entrada heredado para metadatos de contexto en unidades UTF-16. */
+/** Legacy input limit for context metadata, measured in UTF-16 code units. */
 const maxContextLength = 1024;
-/** Namespace versionado que evita colisiones entre contextos Work y Codex. */
+/** Versioned namespace that prevents collisions between Work and Codex contexts. */
 const codexNamespace = "codex:v1";
-/** Nombre de metadato MCP del host Work; forma parte del contrato de entrada. */
+/** Work host MCP metadata name; part of the input contract. */
 const workSessionMetadataKey = "openai/session";
-/** Nombre de metadato que identifica el hilo Codex en solicitudes MCP. */
+/** Metadata name that identifies the Codex thread in MCP requests. */
 const codexThreadMetadataKey = "threadId";
-/** Algoritmo HMAC vigente para derivar claves aisladas de contexto. */
+/** Current HMAC algorithm for deriving isolated context keys. */
 const CONTEXT_HMAC_ALGORITHM = "sha256";
 
-/** Decide si una referencia manual de solo lectura es admisible para Work. */
+/** Determines whether a manual read-only reference is allowed for Work. */
 export function allowsWorkManualReference(owner?: string): boolean {
   return !owner?.startsWith(`${codexNamespace}:`);
 }
 
 /**
- * Valida metadatos del host y deriva la clave opaca de aislamiento.
- * Work admite sesión ausente para conservar lecturas sin asociación; Codex
- * exige `threadId`, rechaza el metadato de Work y aplica un namespace propio.
- * @param entry Entrada cuya regla de contexto se aplica.
- * @param metadata Metadatos MCP no confiables de la solicitud actual.
- * @param secret Clave privada compartida del adaptador SQLite.
- * @returns Clave HMAC, o `undefined` si Work no tiene sesión.
- * @throws PlanError por metadatos Codex ausentes o inválidos.
+ * Validates host metadata and derives the opaque isolation key.
+ * Work allows a missing session to preserve unbound reads; Codex requires
+ * `threadId`, rejects Work metadata, and uses its own namespace.
+ * @param entry Entry whose context rule is applied.
+ * @param metadata Untrusted MCP metadata from the current request.
+ * @param secret Private key shared by the SQLite adapter.
+ * @returns HMAC key, or `undefined` when Work has no session.
+ * @throws PlanError for missing or invalid Codex metadata.
  */
 export function resolveContext(entry: McpEntry, metadata: Record<string, unknown> | undefined, secret: Buffer) {
   const hmac = createHmac(CONTEXT_HMAC_ALGORITHM, secret);

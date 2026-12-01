@@ -1,18 +1,18 @@
-/** Punto de entrada operativo: interpreta configuración, prepara archivos y registra señales. */
+/** Runtime entry point: reads configuration, prepares files, and registers signals. */
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultCodexPort, defaultWorkPort, startHttpServer } from "./http.js";
 import { loadOpenAiMcpClientIssuer } from "./work-client-certificate.js";
 
-/** Rango operativo de puertos configurados por el proceso (no incluye puerto efímero). */
+/** Operational range for process-configured ports (excludes ephemeral ports). */
 const minimumConfiguredPort = 1;
 const maximumConfiguredPort = 65_535;
-/** Valores aceptados por las banderas operativas del servidor. */
+/** Values accepted by server operational flags. */
 const disabledValue = "0";
 const enabledValue = "1";
 
-/** Convierte una variable de entorno de puerto a un entero TCP válido. */
+/** Converts a port environment variable to a valid TCP integer. */
 function configuredPort(variable: string, fallback: number) {
   const port = Number(process.env[variable] ?? fallback);
   if (!Number.isInteger(port) || port < minimumConfiguredPort || port > maximumConfiguredPort) {
@@ -48,7 +48,7 @@ const server = await startHttpServer(html, {
   workClientCertificateIssuer, log,
 });
 
-/** Solicita una única ruta de cierre y comunica fallos al código de salida. */
+/** Requests one shutdown path and reports failures through the exit code. */
 function shutdown() {
   void server.close().catch((error: unknown) => {
     console.error(error);

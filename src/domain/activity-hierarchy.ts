@@ -1,16 +1,16 @@
-/** Deriva jerarquía y progreso sin modificar actividades recibidas. */
+/** Derives hierarchy and progress without modifying the supplied activities. */
 import { ActivityStatus, isTerminalStatus } from "./activity-status.js";
 import { activityProgress, type Plan } from "./contracts.js";
 
-/** Tipo de una actividad del snapshot, conservado desde el esquema compartido. */
+/** Activity type inferred from the shared schema. */
 type Activity = Plan["activities"][number];
 
 /**
- * Calcula el estado agregado de un padre a partir de sus hijos.
- * Precedencia: cancelados todos, completados todos, en curso, pendientes,
- * y finalmente bloqueados o aplazados con sus recuentos derivados.
- * @param children Hijos directos del mismo padre.
- * @returns Estado y progreso que reemplazan los campos derivados del padre.
+ * Calculates a parent aggregate status from its children.
+ * Precedence: all cancelled, all completed, in progress, pending,
+ * then blocked or deferred with derived counts.
+ * @param children Direct children of the same parent.
+ * @returns Status and progress that replace the parents derived fields.
  */
 export function deriveParent(children: readonly Activity[]): Pick<Activity, "status" | "subactivityProgress" | "derivedReason"> {
   const subactivityProgress = activityProgress(children);
@@ -28,11 +28,11 @@ export function deriveParent(children: readonly Activity[]): Pick<Activity, "sta
 }
 
 /**
- * Ordena raíces e hijos por posición, y calcula estados, actividad en curso y progreso.
- * No ordena ni modifica el array ni los objetos recibidos. Las raíces derivadas son
- * nuevas proyecciones; las demás entradas comparten referencias y la salida es de lectura.
- * @param activities Actividades planas con relaciones y posiciones válidas.
- * @returns Vista jerárquica lista para snapshot y contadores agregados.
+ * Sorts roots and children by position, and calculates statuses, active activity, and progress.
+ * Does not sort or modify the input array or objects. Derived roots are
+ * new projections; other entries share references, and the output is read-only.
+ * @param activities Flat activities with valid relationships and positions.
+ * @returns Hierarchical view ready for snapshots and aggregate counts.
  */
 export function summarizeActivities(activities: readonly Activity[]) {
   const groups = new Map<string, Activity[]>();
@@ -42,7 +42,7 @@ export function summarizeActivities(activities: readonly Activity[]) {
     if (siblings) siblings.push(activity);
     else groups.set(activity.parentActivityId, [activity]);
   }
-  /** Compara posiciones sin cambiar el orden de la fuente. */
+  /** Compares positions without changing source order. */
   function byPosition(a: Activity, b: Activity) {
     return a.position - b.position;
   }

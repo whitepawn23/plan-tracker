@@ -1,7 +1,7 @@
 <!--
-  Host ficticio MCP Apps para pruebas de navegador. Proporciona un iframe real,
-  puente JSON-RPC controlable, estado privado de widget y tema; no representa
-  persistencia ni comportamiento de un host de producción.
+  Synthetic MCP Apps browser-test host. Provides a real iframe, a controllable
+  JSON-RPC bridge, private widget state, and a theme; it does not represent
+  persistence or production-host behavior.
 -->
 <!doctype html>
 <html lang="en">
@@ -11,27 +11,27 @@
 <iframe title="Agent Plan Tracker"></iframe>
 <pre id="results"></pre>
 <script type="module">
-/** Acceso al iframe que contiene el bundle real de la interfaz. */
+/** Accesses the iframe containing the real interface bundle. */
 const frame = document.querySelector("iframe");
-/** Obtiene el documento del panel tras cargar o reabrir el iframe. */
+/** Gets the panel document after the iframe loads or reopens. */
 const panel = () => frame.contentDocument;
-/** Busca un control del DOM del panel para aserciones de usuario. */
+/** Finds a panel DOM control for user-visible assertions. */
 const find = (selector) => panel().querySelector(selector);
-/** Resuelve un botón por su nombre accesible o texto visible. */
+/** Resolves a button by its accessible name or visible text. */
 const button = (label) => [...panel().querySelectorAll("button")]
   .find((item) => (item.getAttribute("aria-label") ?? item.textContent.trim()) === label);
-/** Espera sin bloquear el event loop del navegador simulado. */
+/** Waits without blocking the simulated browser event loop. */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** Intervalo de sondeo que modela la cadencia configurada por el panel. */
+/** Polling interval that models the cadence configured by the panel. */
 const interval = 3500;
-/** Identidades UUID fijas de datos sintéticos para resultados reproducibles. */
+/** Fixed UUIDs for synthetic data and reproducible results. */
 const id = "08b73fcc-ad14-48d2-8252-2d79886a2d3a";
 const activityId = "94e6cce1-576f-457e-ab02-815a9e7fb131";
 const createdAt = "2026-01-01T12:00:00.000Z";
 const plan = {
-  planId: id, title: "Auditoría ficticia", objective: "Revisar fichas de ejemplo.",
+  planId: id, title: "Synthetic audit", objective: "Review sample records.",
   revision: 1, createdAt, updatedAt: createdAt, progressPercent: 0, currentActivityId: activityId,
-  activities: [{ activityId, title: "Revisar fichas", description: "Comparar fichas ficticias.",
+  activities: [{ activityId, title: "Review records", description: "Compare synthetic records.",
     position: 1, status: "in_progress" }],
 };
 const checks = [];
@@ -165,17 +165,17 @@ window.probePanel = (win) => {
     else cancelAnimationFrame.call(win, id);
   };
 };
-/** Devuelve los controles de preferencia en el orden accesible mostrado. */
+/** Returns preference controls in their displayed accessible order. */
 const switches = () => [...panel().querySelectorAll('input[role="switch"]')];
 const checked = () => switches().map((input) => input.checked).join(",");
 const defaults = "true,true,true,false,false,false";
 const summary = () => [...panel().querySelectorAll(".activity-summary span")].map((span) => span.textContent).join(" | ");
 
-/** Falla el flujo del navegador y reporta el invariante incumplido. */
+/** Fails the browser flow and reports the violated invariant. */
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
-/** Espera de forma acotada a que aparezca un efecto observable del panel. */
+/** Waits for a bounded time until a panel effect becomes observable. */
 async function until(predicate, message, timeout = 2500) {
   const end = performance.now() + timeout;
   while (!predicate()) {
@@ -183,15 +183,15 @@ async function until(predicate, message, timeout = 2500) {
     await sleep(20);
   }
 }
-/** Entrega una trama JSON-RPC sintética al iframe con el origen permitido. */
+/** Sends a synthetic JSON-RPC frame to the iframe from the allowed origin. */
 function send(message) {
   frame.contentWindow.postMessage({ jsonrpc: "2.0", ...message }, location.origin);
 }
-/** Responde un request simulado por el canal JSON-RPC. */
+/** Responds to a request simulated over the JSON-RPC channel. */
 function value(request, result) { send({ id: request.id, result }); }
-/** Responde un error JSON-RPC sin simular fallos HTTP. */
+/** Responds with a JSON-RPC error without simulating HTTP failures. */
 function error(request, code, message) { send({ id: request.id, error: { code, message } }); }
-/** Prepara la forma de resultado MCP, incluyendo catálogo si se solicitó. */
+/** Prepares the MCP result shape, including the catalog when requested. */
 function result(request, result) {
   const navigation = request.params.arguments.includePlans ? {
     selectionRevision,
@@ -199,7 +199,7 @@ function result(request, result) {
   } : undefined;
   value(request, { content: [], structuredContent: { result, navigation } });
 }
-/** Modela resultados y errores MCP configurados por cada escenario de UI. */
+/** Models MCP results and errors configured by each UI scenario. */
 function answer(request) {
   switch (outcome) {
     case "storage_busy":
@@ -233,11 +233,11 @@ function answer(request) {
     }
   }
 }
-/** Completa la negociación MCP Apps con capacidades ficticias del host. */
+/** Completes MCP Apps negotiation with synthetic host capabilities. */
 function acceptHandshake(request) {
   value(request, {
     protocolVersion: request.params.protocolVersion, hostInfo: { name: "Mock host", version: "1.0.0" },
-    hostCapabilities: { serverTools: {}, openLinks: {} }, hostContext: { theme: "light" },
+    hostCapabilities: { serverTools: {}, openLinks: {} }, hostContext: { theme: captureMode ? captureTheme : "light" },
   });
 }
 window.addEventListener("message", (event) => {
@@ -254,7 +254,7 @@ window.addEventListener("message", (event) => {
     sizes.push(request.params);
   } else if (request.method === "ui/open-link") {
     openedLinks.push(request.params.url);
-    // El host simulado registra la solicitud sin visitar destinos externos.
+    // The simulated host records the request without visiting external destinations.
     value(request, request.params.url.endsWith("/BENCHMARKS.md") ? { isError: true } : {});
   } else if (request.method === "tools/call") {
     if (held || request.params.name !== "plan_get") contractError = "Unexpected concurrent call or tool name";
@@ -268,31 +268,31 @@ window.addEventListener("message", (event) => {
   }
 });
 
-/** Ejecuta en serie los flujos visibles y publica el recuento de comprobaciones. */
+/** Runs visible flows serially and publishes the check count. */
 async function run() {
   frame.src = "/panel-hosted";
-  await until(() => find(".notice")?.textContent.includes("puente MCP Apps"), "Bridge failure did not appear");
+  await until(() => find(".notice")?.textContent.includes("MCP Apps bridge"), "Bridge failure did not appear");
   handshakeFails = false;
-  button("Actualizar").click();
+  button("Refresh").click();
   await until(() => find(".plan-meta time")?.dateTime === createdAt, "Manual bridge recovery failed");
-  assert(find(".connection").textContent === "Conectado", "Connection remained in error");
+  assert(find(".connection").textContent === "Connected", "Connection remained in error");
   assert(find(".activity-toggle").getAttribute("aria-expanded") === "true", "Current description was not expanded");
-  assert(summary() === "1 en ejecución", "Default summary, singular or zero suppression failed");
-  assert(find(".progress-meta span").textContent === "0 de 1 actividad", "Single-activity proportion was not singular");
+  assert(summary() === "1 in progress", "Default summary, singular or zero suppression failed");
+  assert(find(".progress-meta span").textContent === "0 of 1 activity", "Single-activity proportion was not singular");
   assert(find("progress").nextElementSibling.matches(".activity-summary"), "Summary is not immediately below progress");
   assert(!find(".plan-revision, .technical-reference, .measurement-note, .advanced"), "Technical information was visible by default");
   assert(!find(".plan-picker"), "The selector reserved space with one plan");
   assert(!find(".subactivity-progress, .subactivity-toggle"), "A flat plan gained hierarchy controls");
-  checks.push("Fallo y recuperación manual del puente MCP Apps");
+  checks.push("MCP Apps bridge failure and manual recovery");
 
   find(".activity-toggle").click();
   await until(() => find(".activity-toggle").getAttribute("aria-expanded") === "false", "Description did not collapse");
   const targets = [".activity-summary", ".connection", ".plan-meta time", ".plan-revision", ".technical-reference", ".measurement-note"];
   for (const [index, target] of targets.entries()) {
-    button("Configuración").click();
+    button("Settings").click();
     await until(() => find(".settings") && panel().activeElement === find("#settings-title"), "Settings focus was not set");
-    const backButton = button("Volver al plan");
-    assert(backButton.title === "Volver al plan" && backButton.type === "button" && backButton.tabIndex === 0
+    const backButton = button("Back to plan");
+    assert(backButton.title === "Back to plan" && backButton.type === "button" && backButton.tabIndex === 0
       && find(".settings-heading").firstElementChild === backButton
       && backButton.nextElementSibling === find("#settings-title"), "Settings back button is not labelled, keyboard-accessible or before its title");
     backButton.focus();
@@ -306,8 +306,8 @@ async function run() {
     if (index >= 3) find(".advanced summary").click();
     switches()[index].labels[0].click();
     await until(() => switches()[index].checked === (index >= 3), "Switch label did not toggle the input");
-    button("Volver al plan").click();
-    await until(() => !find(".settings") && panel().activeElement === button("Configuración"), "Plan focus was not restored");
+    button("Back to plan").click();
+    await until(() => !find(".settings") && panel().activeElement === button("Settings"), "Plan focus was not restored");
     assert(Boolean(find(target)) === (index >= 3), `Preference did not change its own target: ${target}`);
     if (index === 2) assert(!find(".plan-meta"), "Empty metadata left a separator or spacing");
     if (index === 3) {
@@ -315,7 +315,7 @@ async function run() {
       const meta = find(".plan-meta");
       const [lastChange, revision] = meta.children;
       const style = frame.contentWindow.getComputedStyle(meta);
-      assert(lastChange.textContent.startsWith("Último cambio del plan: ") && revision.textContent === "Revisión del plan: 1",
+      assert(lastChange.textContent.startsWith("Last plan update: ") && revision.textContent === "Plan revision: 1",
         "Metadata labels or revision were incorrect");
       assert(style.textAlign === "start" && style.direction === "ltr"
         && lastChange.getBoundingClientRect().left === revision.getBoundingClientRect().left
@@ -324,30 +324,71 @@ async function run() {
       frame.style.width = "";
     }
     assert(find(".activity-toggle").getAttribute("aria-expanded") === "false", "Settings reset description expansion");
-    button("Configuración").click();
+    button("Settings").click();
     await until(() => find(".settings"), "Settings did not reopen");
     if (index >= 3) find(".advanced summary").click();
     switches()[index].click();
     await until(() => checked() === defaults, "Switch could not be changed back");
-    button("Volver al plan").click();
+    button("Back to plan").click();
     await until(() => !find(".settings"), "Settings did not close");
   }
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => switches().length === 6, "Settings controls missing");
   const { version } = await (await fetch("/package.json")).json();
-  assert(find("#about-title").textContent === "Acerca de" && find(".about-brand strong").textContent === "Plan Tracker"
-    && !find(".settings-product"), "About section did not show the product identity");
-  assert(find(".about .brand-mark") && find(".about-version").textContent === `Versión del panel ${version}`
+  assert(!find("#about-title") && find(".about-brand strong").textContent === "Plan Tracker"
+    && !find(".settings-product"), "Product information should not show an About heading");
+  assert(find(".about .brand-mark") && find(".about-version").textContent === `Panel version ${version}`
     && frame.contentWindow.getComputedStyle(find(".about .brand-mark")).backgroundImage.includes("data:image/svg+xml"),
   "About section lost its product identity or runtime version semantics");
+  const about = find(".about");
+  const aboutRect = about.getBoundingClientRect();
+  const mainRect = find("main").getBoundingClientRect();
+  assert(about.parentElement.classList.contains("settings"), "Product information is outside the Settings flow");
+  assert(Math.abs(aboutRect.right - (mainRect.right - 16)) < 2
+    && Math.abs(find(".about-brand").getBoundingClientRect().right - aboutRect.right) < 2
+    && find(".about-links").getBoundingClientRect().width < aboutRect.width,
+  "Product information header is not independently aligned to the right edge");
+  assert(mainRect.bottom - aboutRect.bottom >= 0 && mainRect.bottom - aboutRect.bottom <= 16,
+    `Product information is not near the panel bottom (gap: ${mainRect.bottom - aboutRect.bottom}px)`);
+  assert(aboutRect.top >= find(".advanced").getBoundingClientRect().bottom,
+    "Product information overlaps the Settings controls");
+  const brandRect = find(".about-brand").getBoundingClientRect();
+  const versionRect = find(".about-version").getBoundingClientRect();
+  assert(versionRect.left >= brandRect.left + 40 && versionRect.top > find(".about-brand strong").getBoundingClientRect().top,
+    "Panel version is not aligned below the product name");
   const links = [...panel().querySelectorAll(".about-links a")];
   const expectedLinks = [
-    ["Repositorio", "https://github.com/whitepawn23/plan-tracker"],
-    ["Documentación", "https://github.com/whitepawn23/plan-tracker/blob/main/README.md"],
+    ["Repository", "https://github.com/whitepawn23/plan-tracker"],
+    ["Documentation", "https://github.com/whitepawn23/plan-tracker/blob/main/README.md"],
     ["Benchmarks", "https://github.com/whitepawn23/plan-tracker/blob/main/BENCHMARKS.md"],
   ];
-  assert(links.length === expectedLinks.length && !find(".about").textContent.includes("Requieren acceso"),
-    "About links are missing or still claim private access");
+  assert(links.length === expectedLinks.length && !find(".about").textContent.includes("private repository"),
+    "About links are missing or mention private access");
+  assert(frame.contentWindow.getComputedStyle(find(".about-links")).display === "grid"
+    && links.every((link, index) => link.querySelector(".resource-icon") && link.querySelector(".link-chevron")
+      && link.children[1].textContent === expectedLinks[index][0]
+      && frame.contentWindow.getComputedStyle(link).textDecorationLine === "none"
+      && frame.contentWindow.getComputedStyle(link).backgroundColor === "rgba(0, 0, 0, 0)"
+      && frame.contentWindow.getComputedStyle(link).color === frame.contentWindow.getComputedStyle(find(".about-version")).color),
+  "Resource rows, semantic colors, or icons are incomplete");
+  const benchmarksIcon = links[2].querySelector(".resource-icon");
+  assert(benchmarksIcon.querySelector("path") && benchmarksIcon.querySelectorAll("circle").length === 4
+    && !benchmarksIcon.querySelector("rect"), "Benchmarks icon is not the requested line chart");
+  for (const theme of ["light", "dark"]) {
+    send({ method: "ui/notifications/host-context-changed", params: { theme } });
+    await until(() => panel().documentElement.dataset.theme === theme, `About did not receive the ${theme} theme`);
+    assert(links.every((link) => frame.contentWindow.getComputedStyle(link).color
+      === frame.contentWindow.getComputedStyle(find(".about-version")).color),
+    `About resource colors do not follow the ${theme} theme`);
+  }
+  frame.style.width = "215px";
+  assert(panel().documentElement.scrollWidth <= frame.clientWidth
+    && about.getBoundingClientRect().right <= find("main").getBoundingClientRect().right - 15,
+  "Product information overflows or is clipped at a narrow panel width");
+  frame.style.width = "";
+  send({ method: "ui/notifications/host-context-changed", params: { theme: "light" } });
+  await until(() => panel().documentElement.dataset.theme === "light", "About did not restore the light theme");
+  checks.push("Bottom-right product information, compact icon rows, semantic colors, and narrow-panel layout");
   for (const [index, link] of links.entries()) {
     const [label, url] = expectedLinks[index];
     assert(link.textContent === label && link.href === url && link.tabIndex === 0
@@ -362,16 +403,16 @@ async function run() {
     assert(openedLinks[index] === url, "Wrong URL sent to the host");
   }
   assert(find(".settings") && panel().location.pathname === "/panel-hosted", "Opening an about link navigated the panel");
-  checks.push("Enlaces accesibles de Acerca de, apertura por el host y rechazo sin navegar el panel");
+  checks.push("Accessible About links, host-managed opening, and rejection without panel navigation");
   switches()[0].click();
   await until(() => !switches()[0].checked, "Summary switch did not turn off");
   find(".advanced summary").click();
   switches()[5].click();
   await until(() => switches()[5].checked, "Measurements switch did not turn on");
-  button("Restablecer valores predeterminados").click();
+  button("Reset to defaults").click();
   await until(() => checked() === defaults, "Reset did not restore defaults");
   assert(widgetStates.get(widgetInstance).privateContent.planTrackerPreferences.summary, "Reset was not saved by the host");
-  assert(!button("Actualizar") && find(".toolbar-actions").children.length === 0 && button("Volver al plan"),
+  assert(!button("Refresh") && find(".toolbar-actions").children.length === 0 && button("Back to plan"),
     "Settings header must keep the back action before the title");
   const steadySettings = find("main").innerHTML;
   holdNext = true;
@@ -381,12 +422,12 @@ async function run() {
   held = undefined;
   await sleep(100);
   assert(find("main").innerHTML === steadySettings, "Polling changed settings after an unchanged response");
-  button("Volver al plan").click();
+  button("Back to plan").click();
   await until(() => !find(".settings"), "Plan did not reopen");
-  assert(button("Actualizar") && !button("Actualizar").disabled, "Manual refresh did not return with the plan");
-  checks.push("Actualizar solo en el plan y sondeo silencioso en Configuración");
-  checks.push("Preferencias independientes, valores predeterminados, restablecimiento, etiquetas y foco");
-  checks.push("Metadatos apilados en panel estrecho, sin bloque vacío y versión del panel desde package.json");
+  assert(button("Refresh") && !button("Refresh").disabled, "Manual refresh did not return with the plan");
+  checks.push("Refresh appears only on the plan view; polling remains silent in Settings");
+  checks.push("Independent preferences, default values, reset, labels, and focus");
+  checks.push("Metadata stacks in a narrow panel, avoids an empty block, and reads the panel version from package.json");
 
   const steady = find("main").innerHTML;
   const mutations = [];
@@ -394,21 +435,21 @@ async function run() {
   observer.observe(find("main"), { attributes: true, childList: true, characterData: true, subtree: true });
   holdNext = true;
   await until(() => held, "Automatic poll did not start", interval + 2000);
-  assert(!button("Actualizar").disabled, "Polling disabled manual refresh");
+  assert(!button("Refresh").disabled, "Polling disabled manual refresh");
   answer(held);
   held = undefined;
   await sleep(100);
   observer.disconnect();
   assert(find("main").innerHTML === steady && mutations.length === 0, "Automatic polling mutated the rendered panel");
-  checks.push("Sondeo sin cambios en el DOM ni en Actualizar");
+  checks.push("Polling without changes to the DOM or Refresh control");
 
   holdNext = true;
   await until(() => held, "Next poll did not start", interval + 2000);
   const beforeManual = calls.length;
-  button("Actualizar").click();
+  button("Refresh").click();
   await sleep(100);
   assert(calls.length === beforeManual, "Manual refresh overlapped the poll");
-  assert(button("Actualizar").disabled, "Queued manual refresh was not presented");
+  assert(button("Refresh").disabled, "Queued manual refresh was not presented");
   answer(held);
   held = undefined;
   plan.revision = 2;
@@ -416,97 +457,97 @@ async function run() {
   plan.updatedAt = new Date().toISOString();
   plan.activities[0].status = "completed";
   for (const [index, status] of ["in_progress", "pending", "blocked", "cancelled", "deferred", "pending"].entries()) {
-    plan.activities.push({ activityId: crypto.randomUUID(), title: `Actividad ${index + 2}`, position: index + 2, status,
-      ...(status === "deferred" && { deferredReason: "Pospuesta hasta la siguiente revisión ficticia." }),
+    plan.activities.push({ activityId: crypto.randomUUID(), title: `Activity ${index + 2}`, position: index + 2, status,
+      ...(status === "deferred" && { deferredReason: "Deferred until the next synthetic review." }),
     });
   }
   plan.currentActivityId = plan.activities[1].activityId;
   await until(() => find(".plan-meta time")?.dateTime === plan.updatedAt, "Queued manual refresh was lost");
   assert(calls.length === beforeManual + 1 && !contractError, "Manual refresh issued extra calls");
-  assert(find("progress").value === 16.7 && find(".activity-status").textContent === "Completada", "Revision did not update progress or status");
-  assert(summary() === "1 completada | 1 en ejecución | 1 aplazada | 2 pendientes | 1 bloqueada | 1 cancelada",
+  assert(find("progress").value === 16.7 && find(".activity-status").textContent === "Completed", "Revision did not update progress or status");
+  assert(summary() === "1 completed | 1 in progress | 1 deferred | 2 pending | 1 blocked | 1 cancelled",
     "Summary omitted an existing state or changed state order");
   assert(find(".activities .deferred .activity-icon").textContent === "◷"
-    && find(".activities .deferred .activity-status").textContent === "Aplazada"
-    && find(".deferral").textContent === "Pospuesta hasta la siguiente revisión ficticia.", "Deferral presentation is incomplete");
-  assert(find(".progress-meta strong").textContent.replace(/\s/g, "") === "16,7%"
-    && find(".progress-meta span").textContent === "1 de 6 actividades", "Progress does not exclude cancelled work or use Spanish decimals");
+    && find(".activities .deferred .activity-status").textContent === "Deferred"
+    && find(".deferral").textContent === "Deferred until the next synthetic review.", "Deferral presentation is incomplete");
+  assert(find(".progress-meta strong").textContent.replace(/\s/g, "") === "16.7%"
+    && find(".progress-meta span").textContent === "1 of 6 activities", "Progress does not exclude cancelled work or use English number formatting");
   assert(find(".activity-toggle").getAttribute("aria-expanded") === "false", "Revision reset expansion preference");
-  checks.push("Actualización manual en cola, nueva revisión y preferencias de expansión");
+  checks.push("Queued manual refresh, new revision, and expansion preferences");
 
   outcome = "server";
   let before = calls.length;
   await until(() => calls.length > before, "No first failed poll", interval + 2000);
   await sleep(100);
-  assert(!find(".notice") && find(".connection").textContent === "Conectado", "First polling failure caused a visual change");
-  await until(() => find(".connection")?.textContent === "Servidor no disponible", "Persistent failure was not shown", interval * 2 + 2000);
-  assert(find(".notice").textContent.includes("desactualizado") && find("h1"), "Persistent failure lost the last plan");
+  assert(!find(".notice") && find(".connection").textContent === "Connected", "First polling failure caused a visual change");
+  await until(() => find(".connection")?.textContent === "Server unavailable", "Persistent failure was not shown", interval * 2 + 2000);
+  assert(find(".notice").textContent.includes("out of date") && find("h1"), "Persistent failure lost the last plan");
   outcome = "snapshot";
-  button("Actualizar").click();
-  await until(() => !find(".notice") && find(".connection").textContent === "Conectado", "Server did not recover");
-  checks.push("Fallos transitorios y persistentes, plan conservado y recuperación del servidor");
+  button("Refresh").click();
+  await until(() => !find(".notice") && find(".connection").textContent === "Connected", "Server did not recover");
+  checks.push("Transient and persistent failures preserve the plan and recover from the server");
 
   const snapshotTime = find(".plan-meta time").dateTime;
   outcome = "storage_busy";
-  button("Actualizar").click();
-  await until(() => find(".connection")?.textContent === "Servidor no disponible", "storage_busy was not recoverable");
+  button("Refresh").click();
+  await until(() => find(".connection")?.textContent === "Server unavailable", "storage_busy was not recoverable");
   assert(find(".plan-meta time")?.dateTime === snapshotTime && find("progress").value === 16.7,
     "storage_busy discarded the last valid snapshot");
   outcome = "snapshot";
   plan.revision += 1;
   plan.updatedAt = new Date().toISOString();
   await until(() => find(".plan-meta time")?.dateTime === plan.updatedAt && !find(".notice")
-    && find(".connection").textContent === "Conectado", "Automatic poll did not recover from storage_busy", interval * 2 + 2000);
-  checks.push("storage_busy conserva el snapshot y el siguiente sondeo recupera la revisión y el estado");
+    && find(".connection").textContent === "Connected", "Automatic poll did not recover from storage_busy", interval * 2 + 2000);
+  checks.push("storage_busy preserves the snapshot; the next poll recovers the revision and status");
 
   for (const failure of ["malformed", "rejected", "unexpected"]) {
     outcome = failure;
     const beforeError = calls.length;
-    button("Actualizar").click();
-    const expected = failure === "unexpected" ? "error inesperado" : "incompatible con el contrato";
-    await until(() => calls.length > beforeError && find(".connection")?.textContent === "Conectado"
+    button("Refresh").click();
+    const expected = failure === "unexpected" ? "unexpected error" : "incompatible with the panel contract";
+    await until(() => calls.length > beforeError && find(".connection")?.textContent === "Connected"
       && find(".notice")?.textContent.includes(expected),
       `Error type not presented: ${failure}. Shown: ${find(".notice")?.textContent}`);
-    assert(find(".connection").textContent === "Conectado" && find("h1"), "Error misreported bridge status or cleared plan");
+    assert(find(".connection").textContent === "Connected" && find("h1"), "Error misreported bridge status or cleared plan");
   }
-  checks.push("Incompatibilidades de esquema y RPC diferenciadas de errores inesperados y de conexión");
+  checks.push("Schema and RPC incompatibilities are distinguished from unexpected and connection errors");
 
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => switches().length === 6, "Settings did not open for advanced recovery");
   find(".advanced summary").click();
   switches()[4].click();
   await until(() => switches()[4].checked, "Identifier switch did not turn on");
   switches()[5].click();
   await until(() => switches()[5].checked, "Measurements switch did not turn on");
-  button("Volver al plan").click();
+  button("Back to plan").click();
   await until(() => find(".technical-reference code"), "Plan reference missing");
   assert(find(".technical-reference code").textContent === id, "Plan reference incorrect");
   find(".panel-view details summary").click();
   assert(find(".panel-view details").open && find(".readings").textContent.includes("r2"), "Revision measurements missing");
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => find(".advanced"), "Advanced settings unavailable");
   find(".advanced summary").click();
   outcome = "snapshot";
   const input = find("#plan-reference");
   Object.getOwnPropertyDescriptor(frame.contentWindow.HTMLInputElement.prototype, "value").set.call(input, id);
   input.dispatchEvent(new Event("input", { bubbles: true }));
-  button("Cargar").click();
-  await until(() => calls.at(-1).planId === id && !find(".notice") && find(".connection").textContent === "Conectado",
+  button("Load").click();
+  await until(() => calls.at(-1).planId === id && !find(".notice") && find(".connection").textContent === "Connected",
     "Explicit lookup did not recover");
   assert(calls.at(-1).planId === id && calls.at(-1).knownRevision === plan.revision,
     "Explicit lookup did not use the reference and known revision");
   outcome = "missing";
-  button("Volver al plan").click();
-  await until(() => button("Actualizar"), "Manual refresh unavailable on the plan");
-  button("Actualizar").click();
-  await until(() => find(".notice")?.textContent.includes("No se encontró"), "Missing plan error was omitted");
+  button("Back to plan").click();
+  await until(() => button("Refresh"), "Manual refresh unavailable on the plan");
+  button("Refresh").click();
+  await until(() => find(".notice")?.textContent.includes("was not found"), "Missing plan error was omitted");
   assert(!find("#plan-title"), "Missing plan retained a snapshot");
   outcome = "unbound";
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => find(".advanced"), "Advanced settings unavailable for chat recovery");
   find(".advanced summary").click();
-  button("Usar vínculo del chat").click();
-  await until(() => find(".empty")?.textContent.includes("No hay un plan asociado"), "Unbound conversation was not distinguished");
+  button("Follow chat plan").click();
+  await until(() => find(".empty")?.textContent.includes("No plan is associated"), "Unbound conversation was not distinguished");
   assert(!calls.at(-1).planId, "Chat link did not restore associated lookup");
   plan.revision += 1;
   plan.activities[0].status = "pending";
@@ -514,17 +555,17 @@ async function run() {
   plan.updatedAt = new Date().toISOString();
   outcome = "snapshot";
   await until(() => find(".plan-meta time")?.dateTime === plan.updatedAt, "Polling did not recover the reopened plan", interval + 2000);
-  assert(summary() === "1 en ejecución | 1 aplazada | 3 pendientes | 1 bloqueada | 1 cancelada",
+  assert(summary() === "1 in progress | 1 deferred | 3 pending | 1 blocked | 1 cancelled",
     "Reopened snapshot did not update plural counts or omit completed zero");
-  button("Volver al plan").click();
+  button("Back to plan").click();
   await until(() => !find(".settings"), "Plan did not return from advanced settings");
-  checks.push("Configuración avanzada, referencia, vínculo, plan ausente y recuentos de la reapertura");
+  checks.push("Advanced settings, reference lookup, chat link, missing plan, and counts after reopening");
 
   const light = frame.contentWindow.getComputedStyle(find("body")).color;
   assert(panel().documentElement.dataset.theme === "light", "Initial light theme was not applied");
-  // Reduce el viewport para comprobar que el identificador pueda ajustarse sobre el acordeón.
+  // Reduce the viewport to verify that the identifier can wrap above the disclosure.
   frame.style.width = "215px";
-  /** Verifica geometría y etiquetas del progreso en el viewport estrecho. */
+  /** Verifies progress geometry and labels in the narrow viewport. */
   function assertProgressAndIcons() {
     const css = (element) => frame.contentWindow.getComputedStyle(element);
     const title = find("#plan-title").getBoundingClientRect();
@@ -532,7 +573,7 @@ async function run() {
     const [percent, count] = [...line.children].map((item) => item.getBoundingClientRect());
     assert(title.bottom <= percent.top && title.left === percent.left && title.right === count.right
       && percent.right <= count.left && css(line).justifyContent === "space-between", "Plan progress hierarchy is incorrect");
-    const controls = [button("Actualizar"), button("Configuración")];
+    const controls = [button("Refresh"), button("Settings")];
     for (const control of controls) {
       const style = css(control);
       assert(style.backgroundColor === "rgba(0, 0, 0, 0)" && style.borderTopColor === "rgba(0, 0, 0, 0)"
@@ -547,7 +588,7 @@ async function run() {
     assert(css(find(".deferral")).color === css(find(".activity-summary .deferred")).color
       && css(find(".deferral")).color !== css(find(".activity-summary .blocked")).color, "Deferral semantic color is inconsistent");
   }
-  /** Verifica que las lecturas técnicas mantengan espaciado visible coherente. */
+  /** Verifies that technical readings retain consistent visible spacing. */
   function assertMeasurementSpacing() {
     const reference = find(".technical-reference").getBoundingClientRect();
     const summary = find(".plan-meta > details > summary").getBoundingClientRect();
@@ -563,7 +604,7 @@ async function run() {
   assertMeasurementSpacing();
   assertProgressAndIcons();
   frame.style.width = "";
-  checks.push("Temas claro y oscuro y separación de mediciones en un panel estrecho");
+  checks.push("Light and dark themes and separated measurements in a narrow panel");
 
   let hidden = true;
   Object.defineProperty(panel(), "hidden", { configurable: true, get: () => hidden });
@@ -580,9 +621,9 @@ async function run() {
   frame.contentWindow.dispatchEvent(new Event("focus"));
   await sleep(interval + 200);
   assert(calls.length === before && !contractError, contractError ?? "Panel polled after teardown");
-  checks.push("Suspensión por visibilidad, reanudación y cierre por el host");
+  checks.push("Visibility-based suspension, resumption, and host teardown");
 
-  /** Reinicia el iframe en la misma o nueva instancia de widget simulado. */
+  /** Restarts the iframe in the same or a new simulated widget instance. */
   async function reopen(path, waitForPlan = true) {
     await new Promise((resolve) => {
       frame.addEventListener("load", resolve, { once: true });
@@ -596,25 +637,25 @@ async function run() {
   await reopen("/panel-hosted");
   assert(!find(".technical-reference, .measurement-note"), "A new widget instance inherited other preferences");
   await reopen("/panel");
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => checked() === defaults, "Host without widget state did not use default preferences");
   switches()[0].click();
   await until(() => checked() === "false,true,true,false,false,false", "In-memory preference could not be updated");
   await reopen("/panel");
   assert(find(".activity-summary"), "In-memory fallback was unexpectedly durable");
-  checks.push("Restauración en la misma instancia simulada, aislamiento entre instancias y alternativa en memoria");
+  checks.push("Restore in the same simulated instance, isolation between instances, and in-memory fallback");
   plan.revision += 1;
   plan.currentActivityId = null;
   plan.activities = plan.activities.map(({ deferredReason, ...activity }) => ({ ...activity, status: "cancelled" }));
-  button("Actualizar").click();
-  await until(() => find(".progress-meta span")?.textContent === "0 de 0 actividades", "Zero computable activities were misreported");
-  assert(find("progress").value === 0 && summary() === "7 canceladas", "Zero progress or cancelled summary was incorrect");
-  checks.push("Cabecera localizada, seis estados, cancelaciones y botones transparentes a 215 px");
+  button("Refresh").click();
+  await until(() => find(".progress-meta span")?.textContent === "0 of 0 activities", "Zero computable activities were misreported");
+  assert(find("progress").value === 0 && summary() === "7 cancelled", "Zero progress or cancelled summary was incorrect");
+  checks.push("English header, six statuses, cancellations, and transparent buttons at 215 px");
 
-  const second = { ...structuredClone(plan), planId: crypto.randomUUID(), title: "Segundo plan ficticio", revision: 1,
-    description: "Reconciliar las diferencias entre las fichas del catálogo y los recuentos de la auditoría ficticia." };
-  const third = { ...structuredClone(plan), planId: crypto.randomUUID(), title: "Tercer plan ficticio", revision: 1,
-    description: "Validar las correcciones del catálogo de muestra." };
+  const second = { ...structuredClone(plan), planId: crypto.randomUUID(), title: "Second synthetic plan", revision: 1,
+    description: "Reconcile differences between catalog records and the synthetic audit counts." };
+  const third = { ...structuredClone(plan), planId: crypto.randomUUID(), title: "Third synthetic plan", revision: 1,
+    description: "Validate fixes to the sample catalog." };
   const key = (target, key) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
   const option = (id) => panel().getElementById(`plan-option-${id}`);
   const popover = () => find('[role="listbox"]');
@@ -629,8 +670,8 @@ async function run() {
   await until(() => find("#plan-title")?.textContent === second.title && find(".plan-picker"),
     "Polling did not detect the second plan or follow the new active plan", interval + 2000);
   const selector = find("#conversation-plans");
-  assert(find("#conversation-plans-label").textContent === "Planes de esta conversación (2)"
-    && selector.querySelector(".picker-active").textContent === "Activo"
+  assert(find("#conversation-plans-label").textContent === "Plans in this conversation (2)"
+    && selector.querySelector(".picker-active").textContent === "Active"
     && selector.querySelector(".picker-description").textContent === second.description, "Active plan or accessible label missing");
   const description = find("#plan-title + .plan-description");
   assert(description.textContent === second.description && description.scrollHeight > description.clientHeight
@@ -676,7 +717,7 @@ async function run() {
   answer(held);
   held = undefined;
   await until(() => find("#plan-title")?.textContent === plan.title, "A late active response overwrote the selected plan");
-  assert(find(".plan-picker p").textContent === "Consultando un plan anterior"
+  assert(find(".plan-picker p").textContent === "Viewing a previous plan"
     && selector.querySelector(".picker-title").textContent === plan.title && activePlan === second
     && !find(".plan-description"),
     "Reading an older plan changed the active plan or its label");
@@ -685,8 +726,8 @@ async function run() {
   selectionRevision += 1;
   await until(() => find("#conversation-plans-label")?.textContent.endsWith("(3)"), "Polling did not update the list", interval + 2000);
   assert(find("#plan-title").textContent === plan.title && find(".plan-picker p"), "Changing active focus replaced the pinned plan");
-  button("Actualizar").click();
-  await until(() => !button("Actualizar").disabled && calls.at(-1).planId === plan.planId, "Manual refresh did not preserve the selected plan");
+  button("Refresh").click();
+  await until(() => !button("Refresh").disabled && calls.at(-1).planId === plan.planId, "Manual refresh did not preserve the selected plan");
   await openPicker();
   assert(option(third.planId).textContent.includes(third.description)
     && option(second.planId).textContent.includes(second.description)
@@ -712,21 +753,21 @@ async function run() {
     && style.outlineStyle === "solid" && popover().getBoundingClientRect().right <= frame.clientWidth,
     "Dark popover styling, focus indicator or width is incorrect");
   assert(!contractError, contractError);
-  checks.push("Selector accesible, seguimiento activo, navegación histórica y respuestas tardías sin escrituras");
+  checks.push("Accessible selector, active-plan following, history navigation, and late responses without writes");
 
   key(option(third.planId), "Escape");
   await until(() => !popover(), "Picker did not close before the hierarchical revision");
   const rootId = crypto.randomUUID();
   const blockedId = crypto.randomUUID();
   const activity = (status, position, extra) => ({
-    activityId: crypto.randomUUID(), title: "Actividad " + status, description: "Comparar fichas de prueba.",
+    activityId: crypto.randomUUID(), title: "Activity " + status, description: "Compare test records.",
     status, position, ...extra,
   });
   const children = ["completed", "in_progress", "pending", "blocked", "deferred", "cancelled"].map((status, index) =>
     activity(status, index + 1, { parentActivityId: rootId,
-      ...(status === "blocked" && { blockedReason: "Falta el lote de prueba." }),
-      ...(status === "deferred" && { deferredReason: "Esperar la revisión de prueba." }),
-      ...(status === "pending" && { title: "Título".repeat(20), description: "Descripción".repeat(70) }),
+      ...(status === "blocked" && { blockedReason: "The test batch is missing." }),
+      ...(status === "deferred" && { deferredReason: "Wait for the test review." }),
+      ...(status === "pending" && { title: "Title".repeat(20), description: "Description".repeat(70) }),
     }));
   Object.assign(third, {
     revision: 2, updatedAt: new Date().toISOString(), currentActivityId: children[1].activityId,
@@ -735,23 +776,23 @@ async function run() {
       activity("in_progress", 1, { activityId: rootId, subactivityProgress: { completed: 1, total: 5, percent: 20 } }), ...children,
       activity("blocked", 2, { activityId: blockedId, subactivityProgress: { completed: 0, total: 1, percent: 0 },
         derivedReason: { blocked: 1, deferred: 0 } }),
-      activity("blocked", 1, { parentActivityId: blockedId, blockedReason: "Falta el registro." }),
+      activity("blocked", 1, { parentActivityId: blockedId, blockedReason: "Waiting for the record." }),
       activity("completed", 3),
     ],
   });
   const group = (id) => panel().getElementById(`group-${id}`);
   const toggle = (id) => find(`.subactivity-toggle[aria-controls="group-${id}"]`);
   const descriptionToggle = (id) => find(`.activity-toggle[aria-controls="activity-description-${id}"]`);
-  button("Actualizar").click();
-  await until(() => group(rootId) && !group(rootId).hidden && !button("Actualizar").disabled, "Running child group did not open");
+  button("Refresh").click();
+  await until(() => group(rootId) && !group(rootId).hidden && !button("Refresh").disabled, "Running child group did not open");
   const metrics = find(".progress-meta");
-  assert(metrics.querySelector("strong").textContent.replace(/\s/g, "") === "33,3%"
-    && metrics.querySelector("span").textContent === "1 de 3 actividades"
-    && summary() === "1 completada | 1 en ejecución | 1 bloqueada"
+  assert(metrics.querySelector("strong").textContent.replace(/\s/g, "") === "33.3%"
+    && metrics.querySelector("span").textContent === "1 of 3 activities"
+    && summary() === "1 completed | 1 in progress | 1 blocked"
     && find("progress").value === 33.3, "Root progress or counts included children");
   const toolbar = toggle(rootId);
   const individual = toolbar.nextElementSibling;
-  assert(toolbar.firstElementChild.textContent === "1 de 5 subactividades"
+  assert(toolbar.firstElementChild.textContent === "1 of 5 subactivities"
     && toolbar.querySelector("strong").textContent.replace(/\s/g, "") === "20%"
     && individual.value === 20 && individual.clientHeight < find("progress").clientHeight
     && find(".activities > li:last-child progress") === null
@@ -763,10 +804,10 @@ async function run() {
   "One of the six child states is missing");
   assert(descriptionToggle(children[1].activityId).getAttribute("aria-expanded") === "true"
     && descriptionToggle(children[2].activityId).getAttribute("aria-expanded") === "false"
-    && group(blockedId).hidden && find(".derived-reason").textContent === "1 subactividad bloqueada",
+    && group(blockedId).hidden && find(".derived-reason").textContent === "1 blocked subactivity",
   "Initial hierarchical expansion or derived reason is incorrect");
-  assert(find(".subactivities .blocker").textContent === "Falta el lote de prueba."
-    && find(".subactivities .deferral").textContent === "Esperar la revisión de prueba.",
+  assert(find(".subactivities .blocker").textContent === "The test batch is missing."
+    && find(".subactivities .deferral").textContent === "Wait for the test review.",
   "Reasons were hidden with the child descriptions");
   const css = (element) => frame.contentWindow.getComputedStyle(element);
   const darkHighlight = css(group(rootId).querySelector(".in_progress")).backgroundColor;
@@ -793,39 +834,39 @@ async function run() {
   assert(individual.clientHeight > 0 && descriptionToggle(rootId).getAttribute("aria-expanded") === "true",
     "Collapsing children hid the progress or affected the title description");
 
-  // La revisión nueva y el sondeo sin cambios conservan el ajuste manual del grupo.
+  // The new revision and unchanged poll preserve the manual group expansion.
   third.revision += 1;
   third.updatedAt = new Date().toISOString();
-  children[1].title = "Subactividad en ejecución revisada";
-  await until(() => descriptionToggle(children[1].activityId).textContent.includes("revisada"),
+  children[1].title = "Reviewed in-progress subactivity";
+  await until(() => descriptionToggle(children[1].activityId).textContent.includes("Reviewed"),
     "Silent polling did not update the running child", interval + 2000);
   assert(group(rootId).hidden && longDescription.getAttribute("aria-expanded") === "true",
     "Polling reopened a manually collapsed group or lost a child description preference");
-  button("Expandir todas").click();
-  await until(() => button("Contraer todas") && !group(rootId).hidden && !group(blockedId).hidden,
+  button("Expand all").click();
+  await until(() => button("Collapse all") && !group(rootId).hidden && !group(blockedId).hidden,
     "Global expansion omitted groups");
   assert([...panel().querySelectorAll(".activity-toggle")].every((control) => control.getAttribute("aria-expanded") === "true"),
     "Global expansion omitted descriptions");
-  button("Contraer todas").click();
-  await until(() => button("Expandir todas") && group(rootId).hidden && group(blockedId).hidden,
+  button("Collapse all").click();
+  await until(() => button("Expand all") && group(rootId).hidden && group(blockedId).hidden,
     "Global collapse omitted groups");
   assert([...panel().querySelectorAll(".activity-toggle")].every((control) => control.getAttribute("aria-expanded") === "false"),
     "Global collapse omitted descriptions");
   assert(!contractError, contractError);
-  checks.push("Jerarquía a 215 px, progreso independiente, motivos, temas, foco y expansión conservada durante el sondeo");
+  checks.push("215px hierarchy, independent progress, reasons, themes, focus, and expansion retained during polling");
 
   handshakeFails = true;
   const initialAttempts = initializeCalls;
   frame.src = "/panel-probed";
   await until(() => initializeCalls === initialAttempts + 1 && resources?.listeners.size === 1
-    && find(".notice")?.textContent.includes("puente MCP Apps"), "Failed handshake left a transport listener");
-  button("Actualizar").click();
+    && find(".notice")?.textContent.includes("MCP Apps bridge"), "Failed handshake left a transport listener");
+  button("Refresh").click();
   await until(() => initializeCalls === initialAttempts + 2 && resources.listeners.size === 1
-    && !button("Actualizar").disabled, "Repeated failed handshake left a transport listener");
+    && !button("Refresh").disabled, "Repeated failed handshake left a transport listener");
   assert(resources.observers === 0, "A failed handshake started observing size");
   handshakeFails = false;
   sizes = [];
-  button("Actualizar").click();
+  button("Refresh").click();
   await until(() => find("#plan-title") && sizes.length > 0, "Reconnect did not start reading and sizing");
   assert(initializeCalls === initialAttempts + 3 && resources.observers === 1 && resources.listeners.size === 2,
     "Reconnect installed duplicate resources");
@@ -836,7 +877,7 @@ async function run() {
   resources.notifySize();
   await sleep(100);
   assert(sizes.length === sizeCount, "Unchanged dimensions were announced again");
-  checks.push("Reconexiones sin observadores ni listeners duplicados y notificaciones de tamaño deduplicadas");
+  checks.push("Reconnections without duplicate observers/listeners and deduplicated size notifications");
 
   resources.freezeFrames = true;
   resources.notifySize();
@@ -845,15 +886,15 @@ async function run() {
   const updatedPlan = activePlan;
   updatedPlan.revision += 1;
   updatedPlan.updatedAt = new Date().toISOString();
-  button("Actualizar").click();
+  button("Refresh").click();
   await until(() => find(".plan-meta time")?.dateTime === updatedPlan.updatedAt
-    && resources.frames.size === 2 && !button("Actualizar").disabled, "Snapshot did not queue its measurement");
+    && resources.frames.size === 2 && !button("Refresh").disabled, "Snapshot did not queue its measurement");
   const [firstReadingFrame, measure] = [...resources.frames].at(-1);
   resources.frames.delete(firstReadingFrame);
   measure();
   assert(resources.frames.size === 2, "The second measurement frame was not pending");
   holdNext = true;
-  button("Actualizar").click();
+  button("Refresh").click();
   await until(() => held, "Read was not held before teardown");
   teardownConfirmed = false;
   send({ id: "test-teardown", method: "ui/resource-teardown", params: {} });
@@ -872,7 +913,7 @@ async function run() {
   assert(find(".plan-meta time")?.dateTime === updatedPlan.updatedAt && !find(".notice")
     && calls.length === closedCalls && sizes.length === sizeCount && resources.disconnects === 1,
     "Late read, resize or repeated teardown affected the closed panel");
-  checks.push("Cierre idempotente con acuse, desconexión del observador, cancelación de ambos frames y lectura tardía ignorada");
+  checks.push("Idempotent close acknowledgement, observer disconnect, cancellation of both frames, and ignored late read");
 
   holdHandshake = true;
   frame.src = "/panel-probed";
@@ -885,7 +926,7 @@ async function run() {
   await sleep(100);
   assert(initialized === initializedBefore && resources.observers === 0 && calls.length === closedCalls
     && !find("#plan-title") && !find(".notice"), "Late handshake restarted the closed panel");
-  checks.push("Cierre durante la inicialización y respuesta de conexión tardía ignorada");
+  checks.push("Close during initialization and ignored late connection response");
 
   holdHandshake = false;
   const firstEqual = { ...plan, revision: 1 };
@@ -908,13 +949,13 @@ async function run() {
   frame.contentWindow.dispatchEvent(new Event("focus"));
   await until(() => find("#plan-title")?.textContent === secondEqual.title, "Automatic selection skipped same-revision UUID");
   assert(!("planId" in calls.at(-1)) && !("knownRevision" in calls.at(-1)), "Automatic selection was tied to the previous snapshot");
-  checks.push("Selección explícita y seguimiento automático entre UUID distintos con la misma revisión");
+  checks.push("Explicit selection and automatic following across different UUIDs with the same revision");
 
-  button("Configuración").click();
+  button("Settings").click();
   await until(() => switches().length === 6, "Settings did not open before reconnecting");
   switches()[0].click();
   await until(() => !switches()[0].checked, "Preference was not changed before reconnecting");
-  button("Volver al plan").click();
+  button("Back to plan").click();
   await until(() => !find(".settings"), "Plan did not reopen before reconnecting");
   const connectedAt = initializeCalls;
   for (let cycle = 1; cycle <= 3; cycle += 1) {
@@ -924,8 +965,8 @@ async function run() {
     resources.notifySize();
     assert(resources.frames.size === 1, "No resize frame was pending before the injected loss");
     failNextRead = true;
-    button("Actualizar").click();
-    await until(() => find(".connection")?.textContent === "Puente desconectado" && !button("Actualizar").disabled,
+    button("Refresh").click();
+    await until(() => find(".connection")?.textContent === "Bridge disconnected" && !button("Refresh").disabled,
       "Bridge loss did not become manually recoverable");
     assert(calls.length === beforeLoss + 1 && initializeCalls === connectedAt + cycle - 1
       && resources.observers === cycle && resources.disconnects === cycle && resources.listeners.size === 1
@@ -935,8 +976,8 @@ async function run() {
 
     resources.freezeFrames = false;
     const beforeSchedules = resources.pollSchedules;
-    button("Actualizar").click();
-    await until(() => find(".connection")?.textContent === "Conectado" && !button("Actualizar").disabled,
+    button("Refresh").click();
+    await until(() => find(".connection")?.textContent === "Connected" && !button("Refresh").disabled,
       "Manual refresh did not reconnect a previously successful session");
     assert(panel() === mount && initializeCalls === connectedAt + cycle && calls.length === beforeLoss + 2
       && resources.observers === cycle + 1 && resources.disconnects === cycle && resources.listeners.size === 2
@@ -953,34 +994,34 @@ async function run() {
       calls.length - beforeIdle.calls, resources.commits - beforeIdle.commits,
       resources.pollSchedules - beforeIdle.schedules, resources.pollTimers.size,
     ]}`);
-  checks.push("Tres reconexiones en la misma instancia conservan preferencias y recursos, con un sondeo sin commits extra");
+  checks.push("Three reconnects on the same instance preserve preferences and resources, with no extra commit during polling");
 
   failNextObservation = true;
   const beforePreparation = initializeCalls;
   await reopen("/panel-reconnecting", false);
   await until(() => initializeCalls === beforePreparation + 1
-    && find(".connection")?.textContent === "Puente desconectado" && !button("Actualizar").disabled,
+    && find(".connection")?.textContent === "Bridge disconnected" && !button("Refresh").disabled,
     "Post-connect preparation failure did not restore a manually recoverable state");
   assert(resources.pollTimers.size === 0 && resources.observers === 1 && resources.disconnects === 1
     && resources.listeners.size === 1, "Failed size-observer preparation leaked resources or scheduled polling");
-  button("Actualizar").click();
-  await until(() => find(".connection")?.textContent === "Conectado" && !button("Actualizar").disabled,
+  button("Refresh").click();
+  await until(() => find(".connection")?.textContent === "Connected" && !button("Refresh").disabled,
     "Manual recovery after preparation failure did not reconnect");
   assert(initializeCalls === beforePreparation + 2 && resources.observers === 2
     && resources.disconnects === 1 && resources.listeners.size === 2 && resources.pollTimers.size === 1
     && find("#plan-title")?.textContent === secondEqual.title,
     "Manual recovery duplicated resources after preparation failure");
-  checks.push("Fallo posterior a connect libera observador y sondeo, y permite recuperación manual");
+  checks.push("Post-connect failure releases the observer and poller and allows manual recovery");
 
   outcome = "server";
-  button("Actualizar").click();
-  await until(() => find(".connection")?.textContent === "Servidor no disponible" && !button("Actualizar").disabled,
+  button("Refresh").click();
+  await until(() => find(".connection")?.textContent === "Server unavailable" && !button("Refresh").disabled,
     "Manual server failure did not schedule a retry for the backoff check");
   assert(resources.pollTimers.size === 1 && [...resources.pollTimerDelays.values()].includes(interval * 2),
     "Poll timer instrumentation did not capture the exponential backoff interval");
   outcome = "snapshot";
 
-  /** Verifica que una falla de cierre termina la instancia sin solicitudes posteriores. */
+  /** Verifies that a close failure ends the instance without further requests. */
   async function assertTerminalCloseFailure(mode, expectedSdkListeners, label) {
     const callsBefore = calls.length;
     const handshakesBefore = initializeCalls;
@@ -990,21 +1031,21 @@ async function run() {
     assert(resources.frames.size === 1, "Resize measurement was not pending before terminal close");
     window.setPanelCloseFailureMode(mode);
     failNextRead = true;
-    button("Actualizar").click();
-    await until(() => find(".notice")?.textContent.includes("Vuelve a abrir el panel")
-      && button("Actualizar").disabled && !find(".connection")?.textContent.includes("Actualizando"),
+    button("Refresh").click();
+    await until(() => find(".notice")?.textContent.includes("Reopen the panel")
+      && button("Refresh").disabled && !find(".connection")?.textContent.includes("Refreshing"),
       `${label}: terminal transport state was not presented`);
     assert(calls.length === callsBefore + 1 && initializeCalls === handshakesBefore
       && closeAttempts === closesBefore + 1, `${label}: unexpected extra read, connect, or close`);
     assert(find("#plan-title")?.textContent === secondEqual.title
-      && find(".notice")?.textContent.includes("desactualizado"), `${label}: the last snapshot or stale warning was lost`);
+      && find(".notice")?.textContent.includes("out of date"), `${label}: the last snapshot or stale warning was lost`);
     assert(resources.pollTimers.size === 0 && resources.frames.size === 0
       && resources.observers === resources.disconnects && resources.listeners.size === expectedSdkListeners,
       `${label}: an application resource was not released or the SDK listener state was misrepresented`);
     const terminalCalls = calls.length;
     const terminalHandshakes = initializeCalls;
     const terminalCloses = closeAttempts;
-    button("Actualizar").click();
+    button("Refresh").click();
     frame.contentWindow.dispatchEvent(new Event("focus"));
     document.dispatchEvent(new Event("visibilitychange"));
     await sleep(100);
@@ -1015,21 +1056,21 @@ async function run() {
 
   await assertTerminalCloseFailure("after-cleanup", 0,
     "Rejected close after SDK cleanup during bridge failure");
-  checks.push("Rechazo de cierre posterior a limpieza termina el transporte, conserva snapshot y bloquea reintentos");
+  checks.push("Close rejection after cleanup ends transport, preserves the snapshot, and blocks retries");
 
   await reopen("/panel-reconnecting");
-  assert(find(".connection")?.textContent === "Conectado" && resources.listeners.size === 2,
+  assert(find(".connection")?.textContent === "Connected" && resources.listeners.size === 2,
     "A new panel instance did not establish a fresh connection after terminal failure");
-  checks.push("Una instancia nueva del panel recupera una conexión terminal anterior");
+  checks.push("A new panel instance recovers from a previous terminal connection");
 
   await assertTerminalCloseFailure("before-cleanup", 1,
     "Rejected close before SDK cleanup during bridge failure");
-  checks.push("Rechazo anterior a limpieza conserva el listener residual del SDK sin fingir su liberación");
+  checks.push("Rejection before cleanup preserves the residual SDK listener without claiming it was released");
 
   await reopen("/panel-reconnecting");
-  assert(find(".connection")?.textContent === "Conectado" && resources.listeners.size === 2,
+  assert(find(".connection")?.textContent === "Connected" && resources.listeners.size === 2,
     "A new panel instance did not recover after a pre-cleanup close rejection");
-  checks.push("Nueva instancia restablece el puente después de aislar un listener residual");
+  checks.push("New instance restores the bridge after isolating a residual listener");
 
   const closesBeforeTeardown = closeAttempts;
   teardownConfirmed = false;
@@ -1042,7 +1083,7 @@ async function run() {
     && resources.observers === resources.disconnects && resources.frames.size === 0
     && resources.listeners.size === 1 && resources.unhandledRejections === 0,
   "Teardown close rejection leaked application resources, lost its acknowledgment, or went unhandled");
-  checks.push("Teardown reconoce primero el acuse y distingue recursos propios del listener SDK residual");
+  checks.push("Teardown recognizes the acknowledgment first and distinguishes owned resources from the residual SDK listener");
 
   const unhandledBeforeProbe = unhandledRejections;
   window.expectPanelUnhandledRejection();
@@ -1050,7 +1091,7 @@ async function run() {
   await until(() => unhandledRejections === unhandledBeforeProbe + 1,
     "Iframe unhandledrejection instrumentation did not detect the controlled rejection");
   assert(resources.unhandledRejections === 1, "Iframe rejection counter did not observe the controlled event");
-  checks.push("Instrumentación del iframe detecta un rechazo deliberado sin ocultar errores inesperados");
+  checks.push("Iframe instrumentation detects a deliberate rejection without hiding unexpected errors");
 
   await reopen("/panel-reconnecting");
   const closeCountBeforeUnmountCase = closeAttempts;
@@ -1069,17 +1110,35 @@ async function run() {
   assert(closeAttempts === closeCountBeforeUnmountCase + 1 && resources.listeners.size === 1
     && resources.commits === commitsAfterUnmount,
   "React cleanup retried a compromised close or published after the session unmounted");
-  checks.push("Cierre rechazado tras teardown: desmontaje React no reintenta el transporte ni publica estado");
+  checks.push("Rejected close during teardown: React unmount does not retry transport or publish state");
 
 }
 
-let errorMessage;
-try {
-  await run();
-} catch (error) {
-  errorMessage = error.stack;
+const captureQuery = new URLSearchParams(location.search);
+const captureMode = captureQuery.get("capture");
+const captureTheme = captureQuery.get("theme") ?? "dark";
+if (captureMode) {
+  document.body.style.margin = "0";
+  document.querySelector("#results").remove();
+  frame.style.cssText = "display:block;width:100vw;height:100vh;border:0";
+  handshakeFails = false;
+  frame.src = "/panel-hosted";
+  await until(() => find(".connection")?.textContent === "Connected"
+    && find("#plan-title")?.textContent === plan.title, "Synthetic plan did not load for screenshot capture");
+  if (captureMode === "settings") {
+    button("Settings").click();
+    await until(() => find(".about-version")?.textContent.startsWith("Panel version "), "Product information did not open for screenshot capture");
+    panel().activeElement.blur();
+  }
+} else {
+  let errorMessage;
+  try {
+    await run();
+  } catch (error) {
+    errorMessage = error.stack;
+  }
+  document.querySelector("#results").textContent = [...checks, errorMessage].join("\n");
+  await fetch("/result", { method: "POST", body: JSON.stringify({ checks, error: errorMessage }) });
 }
-document.querySelector("#results").textContent = [...checks, errorMessage].join("\n");
-await fetch("/result", { method: "POST", body: JSON.stringify({ checks, error: errorMessage }) });
 </script>
 </html>

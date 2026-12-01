@@ -1,7 +1,7 @@
 /**
- * Adaptador SQLite síncrono para planes, selecciones e historial. Las
- * transacciones son propiedad de cada operación del puerto; una conexión cuyo
- * rollback falla queda invalidada y notifica al servidor para cierre controlado.
+ * Synchronous SQLite adapter for plans, selections, and history. Transactions
+ * belong to each port operation; a connection whose rollback fails is marked
+ * invalid and notifies the server for controlled shutdown.
  */
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -13,72 +13,72 @@ import { z } from "zod";
 import { ActivityChangeType } from "../domain/activity-change-type.js";
 import { ActivityStatus } from "../domain/activity-status.js";
 
-/** Límites históricos del formato create persistido; no siguen futuros cambios de entrada. */
+/** Historical limits of the persisted create format; these do not follow future input changes. */
 const HISTORICAL_CREATE_ROOT_LIMIT = 20;
-/** Límite histórico de hijos por raíz, conservado para leer snapshots existentes. */
+/** Historical child limit per root, retained to read existing snapshots. */
 const HISTORICAL_CREATE_CHILD_LIMIT = 20;
-/** Tiempo de espera durante apertura y migración, en milisegundos. */
+/** Open and migration timeout, in milliseconds. */
 const SQLITE_STARTUP_BUSY_TIMEOUT_MS = 5_000;
-/** Tiempo de espera corto por bloqueo durante el servicio normal, en milisegundos. */
+/** Short lock wait during normal service, in milliseconds. */
 const SQLITE_OPERATION_BUSY_TIMEOUT_MS = 10;
-/** Bytes aleatorios usados para crear la clave HMAC persistida. */
+/** Random bytes used to create the persisted HMAC key. */
 const CONTEXT_HMAC_KEY_BYTES = 32;
-/** Dígitos hexadecimales producidos por byte al serializar la clave HMAC. */
+/** Hexadecimal digits produced per byte when serializing the HMAC key. */
 const HEX_DIGITS_PER_BYTE = 2;
 
-/** Sobre de firma histórica: el contenido se valida según su tipo antes de proyectarse. */
+/** Historical signature envelope; content is validated by type before projection. */
 const storedOperationEnvelopeSchema = z.union([
   z.tuple([z.literal("create"), z.string(), z.record(z.string(), z.unknown())]),
   z.tuple([z.literal("update"), z.record(z.string(), z.unknown())]),
   z.tuple([z.literal("update"), z.record(z.string(), z.unknown()), z.union([z.string(), z.null()])]),
 ]);
-/** Valida la forma histórica mínima de una actividad creada antes de campos requeridos actuales. */
+/** Validates the historical minimum shape of an activity created before current required fields. */
 const storedCreateInput = createInput.shape.activities.element;
-/** Valida hijos históricos que podían omitir la descripción incorporada posteriormente. */
+/** Validates historical children that could omit the description added later. */
 const storedCreateChild = storedCreateInput.shape.subactivities.unwrap().element
   .extend({ description: storedCreateInput.shape.description.optional() });
-/** Valida actividades históricas y su descripción opcional sin cambiar el formato almacenado. */
+/** Validates historical activities and their optional descriptions without changing the stored format. */
 const storedCreateActivity = storedCreateInput.extend({
   description: storedCreateInput.shape.description.optional(),
   subactivities: z.array(storedCreateChild).min(1).max(HISTORICAL_CREATE_CHILD_LIMIT).optional(),
 });
-/** Datos de creación que admite el historial, incluidos registros anteriores a descripciones obligatorias. */
+/** Creation data accepted by history, including records from before descriptions were required. */
 const storedCreatePayloadSchema = createInput.omit({ operationId: true }).extend({
   description: createInput.shape.description.optional(),
   activities: z.array(storedCreateActivity).min(1).max(HISTORICAL_CREATE_ROOT_LIMIT),
 });
-/** Entero SQL representable exactamente por JavaScript. */
+/** SQL integer exactly representable by JavaScript. */
 const sqliteIntegerSchema = z.number().int().safe();
-/** Códigos primarios SQLite que representan contención transitoria. */
+/** SQLite primary codes that represent transient contention. */
 const sqliteBusyCode = 5;
 const sqliteLockedCode = 6;
-/** Máscara de bits que extrae el código primario de SQLite. */
+/** Bit mask that extracts SQLite's primary code. */
 const sqlitePrimaryCodeMask = 0xff;
-/** Campos de representación SQL requeridos para filas de planes de navegación. */
+/** SQL projection fields required for plan navigation rows. */
 const navigationRowSchema = z.strictObject({ planId: z.string(), active: sqliteIntegerSchema,
   title: z.string(), description: z.string().nullable() });
-/** Campos derivados de SQLite para una fila paginada antes de convertir `active`. */
+/** SQLite-derived fields for a paginated row before converting `active`. */
 const listRowSchema = z.strictObject({ planId: z.string(), active: sqliteIntegerSchema, revision: sqliteIntegerSchema,
   createdAt: z.string(), title: z.string(), description: z.string().nullable(), progressPercent: z.number(),
   activityCount: sqliteIntegerSchema, subactivityCount: sqliteIntegerSchema, updatedAt: z.string() });
-/** Forma SQL del ancla de cursor antes de reutilizar sus columnas en una consulta. */
+/** SQL shape of the cursor anchor before reusing its columns in a query. */
 const listAnchorSchema = z.strictObject({ planId: z.string(), active: z.union([z.literal(0), z.literal(1)]), createdAt: z.string() });
-/** Contrato público usado para validar cada resumen devuelto por las consultas. */
+/** Public contract used to validate each summary returned by queries. */
 const navigationPlanSchema = navigationSchema.shape.plans.element;
-/** Contrato público usado para validar cada elemento paginado. */
+/** Public contract used to validate each paginated item. */
 const listPlanSchema = listOutput.shape.plans.element;
 
-/** Valida una columna textual obligatoria de SQLite sin coerciones implícitas. */
+/** Validates a required SQLite text column without implicit coercion. */
 function requiredText(value: unknown): string {
   return z.string().parse(value);
 }
 
-/** Convierte y valida un entero devuelto por SQLite dentro del rango exacto de Number. */
+/** Converts and validates an integer returned by SQLite within the exact Number range. */
 function requiredInteger(value: unknown): number {
   return sqliteIntegerSchema.parse(value);
 }
 
-/** Reconoce únicamente errores SQLite BUSY/LOCKED que admiten contención ordinaria. */
+/** Recognizes only SQLite BUSY/LOCKED errors that permit ordinary contention handling. */
 export function isSqliteContention(error: unknown): boolean {
   if (!(error instanceof Error) || !("code" in error) || error.code !== "ERR_SQLITE_ERROR"
     || !("errcode" in error) || typeof error.errcode !== "number") return false;
@@ -86,30 +86,30 @@ export function isSqliteContention(error: unknown): boolean {
   return primary === sqliteBusyCode || primary === sqliteLockedCode;
 }
 
-/** Error marcador que solo se lanza después de abandonar la transacción fallida. */
+/** Marker error thrown only after leaving the failed transaction. */
 export class RetryableSqliteContention extends Error {
-  /** Conserva la causa original del motor para diagnóstico interno. */
+  /** Preserves the original engine cause for internal diagnostics. */
   constructor(cause: unknown) {
     super("SQLite write contention", { cause });
   }
 }
 
 /**
- * Conserva el puerto síncrono de persistencia y es propietario de una conexión.
- * Las escrituras completas, selección e historial se coordinan bajo la
- * transacción abierta por el dominio; no se realizan esperas asíncronas aquí.
+ * Implements the synchronous persistence port and owns one connection.
+ * Complete writes, selection, and history are coordinated under the
+ * transaction opened by the domain; no asynchronous waits occur here.
  */
 export class SqlitePlanPersistence implements PlanPersistence {
-  /** Clave privada para derivar contextos sin almacenar identificadores del host. */
+  /** Private key for deriving contexts without storing host identifiers. */
   readonly contextKey: Buffer;
   private readonly connection: DatabaseSync;
-  /** Causa irreversible que bloquea todo acceso mientras el servicio se cierra. */
+  /** Irreversible cause that blocks all access while the service shuts down. */
   private invalidation?: AggregateError;
 
   /**
-   * Abre la base, aplica migraciones pendientes y recupera o crea la clave HMAC.
-   * @param path Ruta SQLite o `:memory:` para almacenamiento desechable.
-   * @param onInvalidated Notifica una transacción que no pudo revertirse y dejó la conexión comprometida.
+   * Opens the database, applies pending migrations, and recovers or creates the HMAC key.
+   * @param path SQLite path or `:memory:` for disposable storage.
+   * @param onInvalidated Notifies when a transaction could not be rolled back and left the connection compromised.
    */
   constructor(path: string, private readonly onInvalidated?: (error: AggregateError) => void) {
     this.connection = new DatabaseSync(path);
@@ -144,28 +144,28 @@ export class SqlitePlanPersistence implements PlanPersistence {
     }
   }
 
-  /** Cierra la conexión propietaria del adaptador. */
+  /** Closes the connection owned by the adapter. */
   close(): void {
     this.connection.close();
   }
 
-  /** Impide consultas nuevas después de una recuperación transaccional fallida. */
+  /** Prevents new queries after failed transaction recovery. */
   private get db(): DatabaseSync {
     if (this.invalidation) throw this.invalidation;
     return this.connection;
   }
 
-  /** Ejecuta escritura completa dentro de BEGIN IMMEDIATE/COMMIT. */
+  /** Runs a complete write inside BEGIN IMMEDIATE/COMMIT. */
   transaction<T>(work: () => T): T {
     return this.inTransaction("BEGIN IMMEDIATE", work);
   }
 
-  /** Ejecuta lecturas relacionadas sobre un snapshot BEGIN/COMMIT coherente. */
+  /** Runs related reads over a consistent BEGIN/COMMIT snapshot. */
   readTransaction<T>(work: () => T): T {
     return this.inTransaction("BEGIN", work);
   }
 
-  /** Administra begin, commit y rollback; jamás reintenta mientras una transacción siga abierta. */
+  /** Manages begin, commit, and rollback; never retries while a transaction remains open. */
   private inTransaction<T>(begin: string, work: () => T): T {
     try {
       this.db.exec(begin);
@@ -200,7 +200,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
     }
   }
 
-  /** Lee y valida el último snapshot antes de entregarlo al dominio. */
+  /** Reads and validates the latest snapshot before returning it to the domain. */
   find(planId: string): PlanRecord | undefined {
     const row = this.db.prepare(`
       SELECT p.context_key, r.snapshot
@@ -215,18 +215,18 @@ export class SqlitePlanPersistence implements PlanPersistence {
     };
   }
 
-  /** Resuelve la única selección activa garantizada por el índice parcial. */
+  /** Resolves the only active selection guaranteed by the partial index. */
   findByContext(context: string): string | undefined {
     const row = this.db.prepare("SELECT plan_id FROM plans WHERE context_key = ? AND active = 1").get(context);
     return row ? requiredText(row.plan_id) : undefined;
   }
 
-  /** Comprueba si hay registros asociados aunque ninguno esté seleccionado. */
+  /** Checks whether associated records exist even when none is selected. */
   hasPlans(context: string): boolean {
     return this.db.prepare("SELECT 1 FROM plans WHERE context_key = ? LIMIT 1").get(context) !== undefined;
   }
 
-  /** Comprueba propiedad y revisión vigente sin materializar el snapshot. */
+  /** Checks ownership and current revision without materializing the snapshot. */
   findAtRevision(planId: string, revision: number): { context?: string } | undefined {
     const row = this.db.prepare(`
       SELECT context_key FROM plans WHERE plan_id = ? AND
@@ -235,7 +235,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
     return row && { context: row.context_key === null ? undefined : requiredText(row.context_key) };
   }
 
-  /** Materializa únicamente campos permitidos para navegación del panel. */
+  /** Materializes only fields allowed for panel navigation. */
   listNavigation(context: string): NonNullable<LookupOutput["navigation"]>["plans"] {
     return this.db.prepare(`
       SELECT p.plan_id AS planId, p.active, json_extract(r.snapshot, '$.title') AS title,
@@ -251,8 +251,8 @@ export class SqlitePlanPersistence implements PlanPersistence {
   }
 
   /**
-   * Obtiene una página según el orden activo/fecha/UUID y cursor de clave
-   * compuesta. El CTE limita planes antes de calcular conteos JSON.
+   * Retrieves a page using active/date/UUID order and a compound-key cursor.
+   * The CTE limits plans before calculating JSON counts.
    */
   listPlans(context: string, limit: number, afterPlanId?: string): ListOutput["plans"] | undefined {
     const rawAnchor = afterPlanId === undefined ? undefined : this.db.prepare(`
@@ -264,7 +264,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
     if (afterPlanId !== undefined && !rawAnchor) return undefined;
     const anchor = rawAnchor && listAnchorSchema.parse(rawAnchor);
 
-    // Aplica primero el orden total existente y expande los conteos JSON después de limitar la página.
+    // Apply the existing total order first, then expand JSON counts after limiting the page.
     return this.db.prepare(`
       WITH page AS MATERIALIZED (
         SELECT p.plan_id AS planId, p.active, r.revision, json_extract(r.snapshot, '$.createdAt') AS createdAt
@@ -293,13 +293,13 @@ export class SqlitePlanPersistence implements PlanPersistence {
       });
   }
 
-  /** Devuelve la revisión de selección confirmada más reciente del contexto. */
+  /** Returns the most recent committed selection revision for the context. */
   selectionRevision(context: string): number {
     return requiredInteger(this.db.prepare("SELECT coalesce(max(selection_revision), 0) AS revision FROM plan_selections WHERE context_key = ?")
       .get(context)?.revision);
   }
 
-  /** Lee y valida el resultado persistido de una operación de selección. */
+  /** Reads and validates the persisted result of a selection operation. */
   findSelection(operationId: string): Selection | undefined {
     const row = this.db.prepare(`
       SELECT signature, plan_id AS planId, selection_revision AS selectionRevision, changed
@@ -312,7 +312,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
       selectionRevision: requiredInteger(row.selectionRevision), changed: changed === 1 };
   }
 
-  /** Persiste el cambio de selección y su clave idempotente en la transacción exterior. */
+  /** Persists the selection change and its idempotency key in the outer transaction. */
   selectPlan(context: string, previous: string | undefined, operationId: string, selection: Selection): void {
     if (selection.changed) {
       this.db.prepare("UPDATE plans SET active = 0 WHERE context_key = ? AND active = 1").run(context);
@@ -325,7 +325,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
     );
   }
 
-  /** Lee firma y snapshot de una operación previa para replay exacto. */
+  /** Reads the signature and snapshot of a previous operation for exact replay. */
   findOperation(operationId: string): Operation | undefined {
     const row = this.db.prepare("SELECT operation, snapshot FROM plan_revisions WHERE operation_id = ?").get(operationId);
     if (!row) return undefined;
@@ -333,8 +333,8 @@ export class SqlitePlanPersistence implements PlanPersistence {
   }
 
   /**
-   * Detecta trabajo previo en snapshots u operaciones para impedir agregar
-   * hijos retroactivamente a raíces que ya salieron de pendiente.
+   * Detects prior work in snapshots or operations to prevent retroactively
+   * adding children to roots that have left the pending state.
    */
   hasActivityWork(planId: string, activityId: string): boolean {
     return Boolean(this.db.prepare(`
@@ -350,8 +350,8 @@ export class SqlitePlanPersistence implements PlanPersistence {
   }
 
   /**
-   * Lee revisiones en orden ascendente y proyecta firmas internas a la forma
-   * pública validada, excluyendo claves privadas de contexto.
+   * Reads revisions in ascending order and projects internal signatures to the
+   * validated public shape, excluding private context keys.
    */
   listRevisions(planId: string, afterRevision: number, limit: number): HistoryOutput["entries"] {
     const rows = this.db.prepare(`
@@ -368,7 +368,7 @@ export class SqlitePlanPersistence implements PlanPersistence {
           ({ activityId, ...(parentActivityId && { parentActivityId }), position, status,
             ...(subactivityProgress && { subactivityProgress }), ...(derivedReason && { derivedReason }) })),
       } : undefined;
-      // La firma de creación también contiene una clave privada de contexto; proyecta solo campos públicos.
+      // The creation signature also contains a private context key; project only public fields.
       const operation = stored[0] === "create"
         ? (() => {
           const payload = storedCreatePayloadSchema.parse(stored[2]);
@@ -384,12 +384,12 @@ export class SqlitePlanPersistence implements PlanPersistence {
     });
   }
 
-  /** Inserta la identidad del plan antes de su primer snapshot en la transacción. */
+  /** Inserts the plan identity before its first snapshot in the transaction. */
   insertPlan(planId: string, context?: string): void {
     this.db.prepare("INSERT INTO plans (plan_id, context_key) VALUES (?, ?)").run(planId, context ?? null);
   }
 
-  /** Agrega firma y snapshot completos como una sola revisión persistida. */
+  /** Appends the complete signature and snapshot as one persisted revision. */
   appendRevision(operationId: string, { signature, plan }: Operation): void {
     this.db.prepare(`
       INSERT INTO plan_revisions (plan_id, revision, operation_id, operation, snapshot)
