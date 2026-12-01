@@ -17,13 +17,9 @@ Developed by **JLinG**.
 
 ## Screenshots
 
-The main screenshot was captured in ChatGPT Work with the fictional inventory architecture plan shown. The Settings screenshots were captured in a local simulated MCP Apps host using synthetic English-language data.
+The screenshot shows a fictional inventory architecture plan in ChatGPT Work.
 
 ![Plan Tracker main panel](docs/screenshots/panel-main.png)
-
-![Plan Tracker settings and product links](docs/screenshots/panel-settings.png)
-
-![Plan Tracker settings in the light theme](docs/screenshots/panel-settings-light.png)
 
 ## Option 1 — Use the Hosted MCP Server
 
