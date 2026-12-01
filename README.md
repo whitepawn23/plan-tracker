@@ -81,7 +81,7 @@ En CLI también se puede aplicar la URL por invocación con `-c`. En Codex, `thr
 
 Una solicitud de ejecución con hitos verificables puede activar la skill de forma natural, incluso si el entregable es textual. Las preguntas sencillas y las propuestas de trabajo futuro quedan fuera del seguimiento. El agente busca primero el plan existente, abre el panel al iniciar un seguimiento nuevo y registra el progreso real. En Codex evita duplicar el seguimiento en `update_plan`.
 
-En **Configuración**, el panel muestra la marca y «Versión del panel», que corresponde a la versión del runtime definida en `package.json`; no representa la versión del plugin de cada host. Los enlaces públicos a repositorio, documentación y benchmarks se añadirán cuando existan destinos confirmados.
+En **Configuración → Acerca de** se muestran la marca, la versión del panel (la del runtime en `package.json`) y los enlaces públicos a repositorio, documentación y benchmarks. Cuando el host MCP Apps admite apertura externa, el panel le delega la apertura de estos enlaces.
 
 Consulta la [arquitectura y los contratos](ARCHITECTURE.md) para integrar un cliente MCP.
 

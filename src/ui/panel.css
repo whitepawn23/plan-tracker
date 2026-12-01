@@ -88,6 +88,8 @@ main { max-width: 640px; margin-inline: auto; padding: 16px; }
 .about h2 { margin: 0 0 10px; font-size: 1rem; }
 .about-brand { display: flex; align-items: center; gap: 8px; }
 .about-version { margin: 6px 0 0 32px; color: var(--muted); font-size: 12px; }
+.about-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
+.about-links a { color: var(--blue); padding-block: 3px; }
 .advanced form { margin-bottom: 8px; }
 
 /* Estado de conexión, progreso general y jerarquía de actividades. */
@@ -156,6 +158,6 @@ button:disabled { cursor: default; color: var(--muted); opacity: .65; }
 .derived-reason { font-weight: 400; }
 
 /* Indicadores visibles de foco y datos de medición tabulares. */
-:is(button, summary, input):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+:is(button, summary, input, .about-links a):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .readings li + li { margin-top: 5px; }
 .readings span { display: block; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

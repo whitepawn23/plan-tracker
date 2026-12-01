@@ -102,6 +102,8 @@ type Commands = {
   loadReference: (id?: string) => void;
   /** Solicita mostrar otro plan del catálogo sin activarlo. */
   selectPlan: (id?: string) => void;
+  /** Delega un enlace al host y devuelve si este ofrece la capacidad. */
+  openExternalLink: (url: string) => boolean;
 };
 
 /**
@@ -143,8 +145,10 @@ export interface PanelSessionOptions {
   onHostTheme: (theme: McpUiTheme) => void;
 }
 
-/** Contrato de salida de la sesión: estado visible y comandos de lectura. */
+/** Contrato de salida de la sesión: estado visible y acciones del panel. */
 export interface PanelSession {
+  /** Solicita al host que abra un enlace si anuncia esa capacidad. */
+  openExternalLink: (url: string) => boolean;
   /** Último resultado validado o estado pendiente. */
   result: PanelRead;
   /** Problema visible; `bridge_unavailable` termina esta instancia hasta reabrir el panel. */
@@ -172,7 +176,7 @@ export interface PanelSession {
  * Ignora respuestas de una selección anterior, suspende sondeos ocultos y cierra
  * listeners, observadores, frames y transporte al desmontar o recibir teardown.
  * @param options Callbacks de composición para referencias del host y tema.
- * @returns Estado validado, medidas de render y comandos de lectura.
+ * @returns Estado validado, medidas de render y acciones del panel.
  */
 export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOptions): PanelSession {
   const [view, setView] = useState(initialView);
@@ -395,6 +399,12 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       refresh: () => requestRefresh(true),
       loadReference: (id) => changeSelection(id, Boolean(id), true),
       selectPlan: (id) => changeSelection(id, false, false),
+      openExternalLink: (url) => {
+        if (closed || !connected || !app.getHostCapabilities()?.openLinks) return false;
+        // Conserva la decisión del host si rechaza la apertura. El href sigue disponible para copiar.
+        void app.openLink({ url }).catch(() => {});
+        return true;
+      },
     };
 
     /** Propaga cambios de tema mientras la instancia de sesión siga montada. */
@@ -547,5 +557,6 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     refresh: () => commands.current?.refresh(),
     loadReference: (id?: string) => commands.current?.loadReference(id),
     selectPlan: (id?: string) => commands.current?.selectPlan(id),
+    openExternalLink: (url: string) => commands.current?.openExternalLink(url) ?? false,
   };
 }

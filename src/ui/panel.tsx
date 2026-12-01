@@ -25,7 +25,7 @@ export function Panel() {
   const focusAfterNavigation = useRef(false);
   const [reference, setReference] = useState("");
   const { result, problem, navigation, selectedId, manualBusy, ready, readings,
-    refresh, loadReference: requestReference, selectPlan } = usePanelSession({
+    refresh, loadReference: requestReference, selectPlan, openExternalLink } = usePanelSession({
     onToolReference: setReference,
     onHostTheme: applyDocumentTheme,
   });
@@ -119,7 +119,7 @@ export function Panel() {
     {settingsOpen && <PanelSettings preferences={preferences} onPreferenceChange={updatePreference}
       onReset={resetPreferences} reference={reference} onReferenceChange={editReference}
       referenceError={referenceError} ready={ready} onReferenceSubmit={loadReference}
-      onUseChatLink={useChatLink} panelVersion={PANEL_VERSION} />}
+      onUseChatLink={useChatLink} onOpenExternalLink={openExternalLink} panelVersion={PANEL_VERSION} />}
   </main>;
 }
 
