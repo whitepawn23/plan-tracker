@@ -1,12 +1,17 @@
 {
   "name": "agent-plan-tracker",
-  "version": "0.1.1",
+  "version": "0.2.1",
   "private": true,
-  "author": "JLinG",
   "license": "Apache-2.0",
+  "author": "JLinG",
   "type": "module",
-  "engines": { "node": ">=24" },
-  "files": ["dist/src", "dist/panel.html"],
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist/src",
+    "dist/panel.html"
+  ],
   "scripts": {
     "prepack": "npm run build",
     "build": "node scripts/clean-build.mjs && tsc && tsc -p tsconfig.ui.json && node scripts/build-panel.mjs",
@@ -23,7 +28,11 @@
     "react-dom": "^19.2.0",
     "zod": "4.6.6"
   },
-  "overrides": { "@openai/mcp-extensions": { "zod": "$zod" } },
+  "overrides": {
+    "@openai/mcp-extensions": {
+      "zod": "$zod"
+    }
+  },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "^24.0.0",

@@ -364,13 +364,20 @@ async function run() {
   ];
   assert(links.length === expectedLinks.length && !find(".about").textContent.includes("private repository"),
     "About links are missing or mention private access");
-  assert(frame.contentWindow.getComputedStyle(find(".about-links")).display === "grid"
-    && links.every((link, index) => link.querySelector(".resource-icon") && link.querySelector(".link-chevron")
-      && link.children[1].textContent === expectedLinks[index][0]
-      && frame.contentWindow.getComputedStyle(link).textDecorationLine === "none"
-      && frame.contentWindow.getComputedStyle(link).backgroundColor === "rgba(0, 0, 0, 0)"
-      && frame.contentWindow.getComputedStyle(link).color === frame.contentWindow.getComputedStyle(find(".about-version")).color),
-  "Resource rows, semantic colors, or icons are incomplete");
+  const linksRect = find(".about-links").getBoundingClientRect();
+  const brandNameRect = find(".about-brand strong").getBoundingClientRect();
+  assert(frame.contentWindow.getComputedStyle(find(".about-links")).display === "flex",
+    "Resource links are not arranged as a compact vertical list");
+  assert(links.every((link, index) => link.querySelector(".resource-icon") && !link.querySelector(".link-chevron")
+    && link.children[1].textContent === expectedLinks[index][0]), "Resource link icons or labels are incorrect");
+  assert(links.every((link) => Math.abs(link.getBoundingClientRect().right - brandNameRect.right) < 1),
+    `Resource labels do not align with the product name (${links.map((link) => link.getBoundingClientRect().right).join(", ")} vs ${brandNameRect.right}; version ${versionRect.right})`);
+  assert(links.every((link) => frame.contentWindow.getComputedStyle(link).textDecorationLine === "none"
+    && frame.contentWindow.getComputedStyle(link).backgroundColor === "rgba(0, 0, 0, 0)"
+    && frame.contentWindow.getComputedStyle(link).color === frame.contentWindow.getComputedStyle(find(".about-version")).color),
+  "Resource links changed their decorations or semantic colors");
+  assert(Math.abs(linksRect.width - Math.max(...links.map((link) => link.getBoundingClientRect().width))) < 1,
+    "Resource links do not use their intrinsic content width");
   const benchmarksIcon = links[2].querySelector(".resource-icon");
   assert(benchmarksIcon.querySelector("path") && benchmarksIcon.querySelectorAll("circle").length === 4
     && !benchmarksIcon.querySelector("rect"), "Benchmarks icon is not the requested line chart");

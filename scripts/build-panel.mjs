@@ -29,6 +29,6 @@ const css = cssSource.replaceAll("__PLAN_TRACKER_CHANNEL_ICON__", `data:image/sv
 if (css === cssSource) throw new Error("The panel CSS is missing its Channel icon slot.");
 const script = bundle.outputFiles[0].text.replaceAll(/<\/script/gi, "<\\/script");
 await writeFile(outputPath, `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plan Tracker</title><style>${css}</style></head>
 <body><div id="root"></div><script>${script}</script></body></html>`);

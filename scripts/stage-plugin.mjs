@@ -1,6 +1,7 @@
 /**
  * Stages the private plugin package from repository assets in a new destination
- * and optionally checks its identity against a local private database.
+ * and optionally checks its identity against the manifest and app association
+ * files of an existing local package.
  */
 import { cp, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -69,3 +70,6 @@ if (privateBaseline) {
 }
 await cp(join(source, "skills"), join(destination, "skills"), { recursive: true });
 await cp(join(source, "assets"), join(destination, "assets"), { recursive: true });
+for (const name of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
+  await cp(join(source, "..", name), join(destination, name));
+}

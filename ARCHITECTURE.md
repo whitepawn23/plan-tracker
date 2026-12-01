@@ -4,7 +4,7 @@ Plan Tracker is the product's commercial name. `agent-plan-tracker`, the MCP App
 
 The product shares its domain and persistence across hosts. The server is authoritative for state and progress. The panel consumes reads, and selecting a plan in the panel is independent of activating a plan.
 
-## Architecture
+## Components
 
 A Node.js process serves MCP Streamable HTTP through two IPv4 loopback listeners. Both share the domain, SQLite, and the MCP Apps panel resource. Each entry has its own route and resolves its context independently.
 
@@ -58,20 +58,14 @@ If `ROLLBACK` fails and SQLite remains in a transaction, the adapter immediately
 
 - Use synthetic data. The server has no application authentication or authorization. HMAC separates contexts and avoids storing host identifiers in clear text, although a client with direct access can construct its own metadata.
 - Both listeners use loopback and validate `Host` and `Origin`. Cross-entry routes return 404, and Codex also requires loopback on the socket. Public service deployment would require identity and authorization controls that are not part of this runtime.
+- Optional Work proxy mTLS requires a trusted ingress to overwrite client identity headers. At startup the runtime validates the pinned OpenAI intermediate. On requests it verifies the forwarded certificate and exact connector DNS SAN. This authenticates the connector infrastructure. Use network isolation to restrict access to the proxy listener.
 - `manualReference` permits only exceptional read-only retrieval of a Work snapshot by UUID from the panel, even without Work context. It can resolve a plan from another Work context, but does not grant history, writes, activation, or catalog access; unrelated Codex resources remain hidden. Codex rejects `manualReference` and restricts plans to the thread.
 - The shared HTTP body limit is 2,856,960 bytes and returns 413 when exceeded. It includes the budget for the largest creation payload in JSON plus MCP framing. Protect the database and backups as private data because they contain the HMAC key.
 - When diagnostics are enabled, each listener derives HMAC labels using its own random key, discarded on restart. Events from one context remain correlated within that listener and process without an in-memory label directory.
-- Stage 10 verified ordinary isolation among Work conversations, Codex threads, and both consumers. Manual Work-to-Work access was limited to exceptional reads; Work-to-Codex and manual recovery from Codex were rejected. The implementation does not authenticate users. Any future multi-user exposure requires designing and validating per-user authentication and authorization.
+- Work plans are scoped to the Work session context, and Codex plans to the Codex thread context. The panel's `manualReference` option is a narrow exception for retrieving a known Work snapshot by UUID. It grants no writes, activation, history, or catalog access and cannot cross into Codex. These context boundaries do not authenticate users; any multi-user service requires per-user authentication and authorization.
 
-## Current Versions
+## Identity and compatibility
 
-| Component | Version or identifier |
-| --- | --- |
-| MCP runtime and visible panel version | 0.1.1. The panel build reads `package.json`. |
-| Plugin | Version belongs to the manifest and the package prepared for each host; it is independent of the runtime. |
-| MCP server identity | 0.1.1, read from `package.json` by the server. |
-| MCP Apps resource | `ui://agent-plan-tracker/v4/panel.html`. |
-| Functional contracts | Schemas shared by server and panel, with no separately declared SemVer. The negotiated MCP protocol version is independent. |
-| SQLite schema | 2, through `PRAGMA user_version`. |
+The MCP server and panel use the runtime version from [package.json](package.json). The host package uses the independent version in [plugin/plugin.json](plugin/plugin.json) and includes the [tracking skill](plugin/skills/track-agent-execution/SKILL.md).
 
-Runtime SemVer identifies the server and panel. The plugin is versioned separately in its manifest; the skill has its own content and is not a server. Change the panel URI only when a resource or data incompatibility requires it. Increment the SQLite schema only through a migration.
+The MCP protocol version is negotiated. The server and panel share functional schemas. Change the panel resource URI only for an incompatible UI resource or data contract, and change the SQLite schema version only through a migration.

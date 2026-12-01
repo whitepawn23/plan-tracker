@@ -1,4 +1,4 @@
-/** Runs the reproducible stage 8.6 CLI schedule and preserves per-run evidence. */
+/** Runs the reproducible CLI benchmark schedule and preserves per-run evidence. */
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -57,7 +57,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const runProcess = promisify(execFile);
 const store = resolve('dist');
 await mkdir(store, { recursive: true });
-const output = await mkdtemp(join(store, 'bench-8.6-cli-'));
+const output = await mkdtemp(join(store, 'bench-ai-cli-'));
 /** Writes derived JSON artifacts inside the new run directory. */
 const writeJson = (name, value) => writeFile(join(output, name), JSON.stringify(value, null, 2) + '\n');
 /** Appends a JSONL result row to a run artifact. */

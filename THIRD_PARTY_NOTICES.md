@@ -1,6 +1,6 @@
 # Third-Party Dependency Notices
 
-This inventory is based on `package-lock.json` (lockfile v3) and license/NOTICE files present after `npm ci` on Windows with Node.js 26.3.1 and npm 11.16.0. The source repository does not include `node_modules`; listing a dependency does not mean its source code or binary is redistributed in this checkout. Runtime dependencies are distinguished from development and test tools.
+This inventory is based on `package-lock.json` (lockfile v3) and the license/NOTICE files for its dependencies. The source repository does not include `node_modules`; listing a dependency does not mean its source code or binary is redistributed in this checkout. Runtime dependencies are distinguished from development and test tools.
 
 SPDX identifiers come from the lockfile. License texts come from installed packages or the upstream revisions identified in each notice. Optional dependencies for other platforms appear in the table but were not downloaded on this machine.
 

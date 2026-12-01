@@ -87,19 +87,20 @@ main { max-width: 640px; margin-inline: auto; padding: 16px; }
 .about { width: min(100%, 260px); margin-block-start: auto; align-self: flex-end; }
 .about-brand { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .about-brand .brand-mark { flex: 0 0 40px; width: 40px; height: 40px; }
-.about-brand-copy { min-width: 0; }
+.about-brand-copy { min-width: 0; text-align: right; }
 .about-brand-copy strong { font-size: 1.2rem; }
 .about-version { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
-.about-links { display: grid; width: min(100%, 180px); gap: 4px; margin: 16px 0 0 auto; }
+.about-links {
+  display: flex; width: fit-content; flex-direction: column; align-items: flex-end;
+  gap: 0; margin: 16px 0 0 auto;
+}
 .about-links a {
-  display: grid; grid-template-columns: 18px minmax(0, 1fr) 12px; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; gap: 8px;
   min-height: 28px; color: var(--muted); text-decoration: none; opacity: .82;
   transition: opacity 120ms ease;
 }
 .about-links a:hover { opacity: 1; }
-.resource-icon, .link-chevron { display: block; width: 18px; height: 18px; color: currentColor; }
-.resource-icon { justify-self: start; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.link-chevron { justify-self: end; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.resource-icon { display: block; width: 18px; height: 18px; color: currentColor; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .advanced form { margin-bottom: 8px; }
 
 /* Connection state, overall progress, and activity hierarchy. */
