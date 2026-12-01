@@ -1,0 +1,161 @@
+/*
+ * Estilos del recurso del panel. Los tokens de color aceptan el esquema del
+ * navegador y los atributos data-theme del host; las secciones siguientes
+ * agrupan layout, componentes, jerarquía de actividades y focos accesibles.
+ * Los selectores de estado comparten variables para que lista y resumen usen
+ * la misma codificación visual sin repetir colores por cada elemento.
+ */
+:root {
+  color-scheme: light dark;
+  font: 14px/1.45 system-ui, sans-serif;
+  --fg: light-dark(#22252a, #ebedf0);
+  --muted: light-dark(#626874, #a8afbc);
+  --border: light-dark(#dce0e6, #3c414b);
+  --surface: light-dark(#f3f5f7, #262a31);
+  --green: light-dark(#147447, #70ce9b);
+  --blue: light-dark(#285bb8, #90b5ff);
+  --amber: light-dark(#8a510d, #f8b96b);
+  --violet: light-dark(#6f42ad, #c6a5f5);
+  --active: light-dark(#edf3ff, #222e45);
+  --blocked: light-dark(#fff4e6, #34291e);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Estructura general y superficie del selector/configuración. */
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); background: transparent; }
+main { max-width: 640px; margin-inline: auto; padding: 16px; }
+.toolbar, .progress-meta, .form-row { display: flex; align-items: center; gap: 10px; }
+.toolbar, .progress-meta { justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.brand-mark {
+  display: block; flex: 0 0 24px; width: 24px; height: 24px;
+  background: center / contain no-repeat url("__PLAN_TRACKER_CHANNEL_ICON__");
+}
+.settings-heading { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.settings-back {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border: 0; background: transparent;
+  font-size: 20px; line-height: 1;
+}
+.settings-back:enabled:hover, .settings-back:enabled:active { color: var(--blue); background: transparent; }
+.toolbar-actions { display: flex; align-items: center; gap: 6px; }
+.toolbar .icon-button { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; border-color: transparent; background: transparent; }
+.toolbar .icon-button:enabled:hover, .toolbar .icon-button:enabled:active { background: var(--surface); }
+.panel-view, .settings { margin-top: 12px; }
+.plan-picker { position: relative; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+.plan-picker .picker-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; margin-top: 4px; padding: 8px 16px 8px 10px; text-align: start;
+}
+.picker-trigger > span:first-child { min-width: 0; }
+.picker-chevron {
+  flex: none; width: 7px; height: 7px; margin-inline-end: 2px;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.picker-trigger[aria-expanded="true"] .picker-chevron { transform: rotate(225deg); }
+.picker-options {
+  position: absolute; z-index: 1; inset-inline: 0; margin-top: 4px; padding: 4px;
+  max-height: 240px; overflow: auto; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px;
+}
+.picker-option { color: var(--fg); padding: 6px 8px 6px 15px; border-radius: 4px; cursor: pointer; }
+.picker-option[aria-selected="true"] { background: var(--active); box-shadow: inset 3px 0 var(--blue); }
+.picker-option:hover { background: var(--active); }
+.picker-option:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.picker-details, .picker-title, .picker-active { display: block; }
+.picker-title { font-weight: 650; overflow-wrap: anywhere; }
+.picker-active { color: var(--green); font-weight: 600; }
+.picker-description, .plan-description {
+  color: var(--muted); overflow-wrap: anywhere; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.plan-description { font-size: .9rem; margin: 4px 0 0; }
+.plan-picker p { margin: 4px 0 0; }
+.settings fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.settings legend { font-weight: 650; padding: 0; }
+.settings fieldset button { margin-top: 8px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; color: var(--fg); cursor: pointer; }
+.switch-row input { appearance: none; flex: none; width: 34px; height: 19px; margin: 0; padding: 2px; border-radius: 20px; border-color: var(--muted); background: var(--surface); cursor: pointer; }
+.switch-row input::before { display: block; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); content: ""; }
+.switch-row input:checked { border-color: var(--blue); background: var(--active); }
+.switch-row input:checked::before { margin-inline-start: auto; background: var(--blue); }
+@media (forced-colors: active) { .switch-row input { appearance: auto; } .switch-row input::before { content: none; } }
+.technical-reference { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.settings-view { min-height: 100vh; display: flex; flex-direction: column; }
+.about { border-top: 1px solid var(--border); padding-top: 8px; }
+.about h2 { margin: 0 0 10px; font-size: 1rem; }
+.about-brand { display: flex; align-items: center; gap: 8px; }
+.about-version { margin: 6px 0 0 32px; color: var(--muted); font-size: 12px; }
+.advanced form { margin-bottom: 8px; }
+
+/* Estado de conexión, progreso general y jerarquía de actividades. */
+.connection { display: flex; align-items: center; gap: 7px; color: var(--muted); margin: 7px 0 17px; font-size: 12px; }
+h1 { font-size: 1.26rem; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.progress-meta { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.progress-meta strong { color: var(--green); font-size: 1.15rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.progress-meta span { text-align: end; }
+progress { display: block; width: 100%; height: 7px; margin-top: 10px; border: 0; border-radius: 100px; background: var(--surface); accent-color: var(--green); }
+progress::-webkit-progress-bar { background: var(--surface); border-radius: 100px; }
+progress::-webkit-progress-value { background: var(--green); border-radius: 100px; }
+.activities, .readings { list-style: none; padding: 0; margin: 12px 0; }
+.activities li { display: flex; align-items: flex-start; gap: 9px; padding: 7px 9px; border-radius: 6px; }
+.activities li.in_progress { background: var(--active); font-weight: 650; }
+.activities li.blocked { background: var(--blocked); }
+.activity-body { min-width: 0; }
+.activity-title { display: block; overflow-wrap: anywhere; }
+.activity-status, .plan-meta, .blocker, label, .measurement-note, .readings { font-size: 12px; }
+.activity-status, .plan-meta, label, .measurement-note { color: var(--muted); }
+.activity-summary { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+.activity-summary span { white-space: nowrap; }
+.activity-icon { flex: 0 0 10px; text-align: center; color: var(--status-color, var(--muted)); }
+.activity-status, .activity-summary span { color: var(--status-color, var(--muted)); }
+.in_progress { --status-color: var(--blue); }
+.blocked { --status-color: var(--amber); }
+.completed { --status-color: var(--green); }
+.deferred { --status-color: var(--violet); }
+.blocker { color: var(--amber); }
+.deferral { color: var(--violet); font-size: 12px; }
+.blocker, .deferral { margin: 2px 0 0; overflow-wrap: anywhere; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.dot.completed { background: var(--green); }
+.dot.blocked { background: var(--amber); }
+.plan-meta { display: grid; gap: 3px; border-top: 1px solid var(--border); padding-top: 8px; text-align: start; overflow-wrap: anywhere; }
+.plan-meta > details { border: 0; padding: 0; }
+.plan-meta > details:not(:first-child) { margin-block-start: 9px; }
+.notice, .empty { padding: 9px 11px; border-radius: 6px; background: var(--surface); }
+.notice { color: var(--amber); }
+details { border-top: 1px solid var(--border); padding: 8px 0; }
+summary { cursor: pointer; color: var(--muted); }
+form { margin-top: 7px; }
+input, button { font: inherit; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+input { flex: 1; width: 0; background: transparent; }
+button { cursor: pointer; background: var(--surface); }
+button:disabled { cursor: default; color: var(--muted); opacity: .65; }
+.link { background: transparent; color: var(--blue); border-color: transparent; margin-top: 4px; padding-inline: 0; font-size: 12px; }
+.activity-toggle-all { display: block; margin-inline-start: auto; }
+.activity-toggle-all + .activities { margin-top: 4px; }
+.activity-toggle { display: inline-flex; align-items: baseline; gap: 6px; padding: 0; border: 0; background: transparent; text-align: start; }
+.activity-toggle span { color: var(--muted); flex: none; }
+.activity-toggle + .activity-status { display: block; }
+.activity-description { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-parent > .activity-body { flex: 1; }
+.subactivity-toggle {
+  display: flex; align-items: baseline; gap: 6px; width: 100%; margin-top: 6px;
+  padding: 2px; border: 0; background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 400; text-align: start;
+}
+.subactivity-toggle strong { margin-inline-start: auto; color: var(--green); white-space: nowrap; }
+.subactivity-progress { height: 4px; margin-top: 3px; }
+.subactivities { list-style: none; margin: 8px 0 0; padding: 0 0 0 5px; border-inline-start: 1px solid var(--border); }
+.activities .subactivities li { gap: 5px; padding: 4px 5px; font-weight: 400; }
+.activities .subactivities li.in_progress { font-weight: 650; }
+.subactivities :is(.pending, .cancelled) { --status-color: var(--muted); }
+.subactivities .activity-icon { flex-basis: 9px; font-size: 12px; }
+.derived-reason { font-weight: 400; }
+
+/* Indicadores visibles de foco y datos de medición tabulares. */
+:is(button, summary, input):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.readings li + li { margin-top: 5px; }
+.readings span { display: block; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

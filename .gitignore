@@ -1,0 +1,14 @@
+node_modules/
+dist/
+/data/
+*.sqlite
+*.sqlite-*
+.env*
+*.log
+*.db
+*.db-*
+*.zip
+*.tgz
+/.codex/
+/.agents/
+.app.json

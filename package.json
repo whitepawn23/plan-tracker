@@ -1,0 +1,35 @@
+{
+  "name": "agent-plan-tracker",
+  "version": "0.1.1",
+  "private": true,
+  "author": "JLinG",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "files": ["dist/src", "dist/panel.html"],
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "node scripts/clean-build.mjs && tsc && tsc -p tsconfig.ui.json && node scripts/build-panel.mjs",
+    "package:runtime:zip": "npm run build && node scripts/package-runtime-zip.mjs",
+    "start": "node dist/src/server/main.js",
+    "test": "npm run build && node --test \"dist/tests/unit/**/*.test.js\" \"dist/tests/integration/**/*.test.js\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@openai/mcp-extensions": "0.2.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "4.6.6"
+  },
+  "overrides": { "@openai/mcp-extensions": { "zod": "$zod" } },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}
