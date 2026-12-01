@@ -340,14 +340,16 @@ async function run() {
   assert(find(".about .brand-mark") && find(".about-version").textContent === `Panel version ${version}`
     && frame.contentWindow.getComputedStyle(find(".about .brand-mark")).backgroundImage.includes("data:image/svg+xml"),
   "About section lost its product identity or runtime version semantics");
+  frame.style.width = "500px";
   const about = find(".about");
   const aboutRect = about.getBoundingClientRect();
   const mainRect = find("main").getBoundingClientRect();
   assert(about.parentElement.classList.contains("settings"), "Product information is outside the Settings flow");
   assert(Math.abs(aboutRect.right - (mainRect.right - 16)) < 2
     && Math.abs(find(".about-brand").getBoundingClientRect().right - aboutRect.right) < 2
-    && find(".about-links").getBoundingClientRect().width < aboutRect.width,
-  "Product information header is not independently aligned to the right edge");
+    && Math.abs(find(".about-links").getBoundingClientRect().right - aboutRect.right) < 2
+    && find(".about-links").getBoundingClientRect().width <= aboutRect.width + 1,
+  "Product information header or resource row is not aligned to the right edge");
   assert(mainRect.bottom - aboutRect.bottom >= 0 && mainRect.bottom - aboutRect.bottom <= 16,
     `Product information is not near the panel bottom (gap: ${mainRect.bottom - aboutRect.bottom}px)`);
   assert(aboutRect.top >= find(".advanced").getBoundingClientRect().bottom,
@@ -366,18 +368,30 @@ async function run() {
     "About links are missing or mention private access");
   const linksRect = find(".about-links").getBoundingClientRect();
   const brandNameRect = find(".about-brand strong").getBoundingClientRect();
-  assert(frame.contentWindow.getComputedStyle(find(".about-links")).display === "flex",
-    "Resource links are not arranged as a compact vertical list");
+  const linksStyle = frame.contentWindow.getComputedStyle(find(".about-links"));
+  assert(linksStyle.display === "flex" && linksStyle.flexDirection === "row" && linksStyle.flexWrap === "wrap",
+    "Resource links are not arranged in a responsive horizontal row");
   assert(links.every((link, index) => link.querySelector(".resource-icon") && !link.querySelector(".link-chevron")
     && link.children[1].textContent === expectedLinks[index][0]), "Resource link icons or labels are incorrect");
-  assert(links.every((link) => Math.abs(link.getBoundingClientRect().right - brandNameRect.right) < 1),
-    `Resource labels do not align with the product name (${links.map((link) => link.getBoundingClientRect().right).join(", ")} vs ${brandNameRect.right}; version ${versionRect.right})`);
+  const linkRects = links.map((link) => link.getBoundingClientRect());
+  assert(Math.abs(linkRects[2].right - brandNameRect.right) < 1
+    && Math.abs(linkRects[2].right - versionRect.right) < 1,
+  "Benchmarks does not align with the right edge of the product name and version");
+  assert(linkRects[0].left < linkRects[1].left && linkRects[1].left < linkRects[2].left
+    && Math.max(...linkRects.map((rect) => rect.top)) - Math.min(...linkRects.map((rect) => rect.top)) < 1,
+  "Resource links are not displayed in the requested single-row order at the reference width");
+  const horizontalGaps = [linkRects[1].left - linkRects[0].right, linkRects[2].left - linkRects[1].right];
+  assert(horizontalGaps.every((gap) => Math.abs(gap - Number.parseFloat(linksStyle.columnGap)) < 1),
+    "Resource links do not use uniform horizontal spacing");
   assert(links.every((link) => frame.contentWindow.getComputedStyle(link).textDecorationLine === "none"
     && frame.contentWindow.getComputedStyle(link).backgroundColor === "rgba(0, 0, 0, 0)"
     && frame.contentWindow.getComputedStyle(link).color === frame.contentWindow.getComputedStyle(find(".about-version")).color),
   "Resource links changed their decorations or semantic colors");
-  assert(Math.abs(linksRect.width - Math.max(...links.map((link) => link.getBoundingClientRect().width))) < 1,
-    "Resource links do not use their intrinsic content width");
+  assert(links.every((link, index) => Math.abs(linkRects[index].width
+    - link.querySelector(".resource-icon").getBoundingClientRect().width
+    - Number.parseFloat(frame.contentWindow.getComputedStyle(link).columnGap)
+    - link.children[1].getBoundingClientRect().width) < 1),
+  "Resource links occupy more than the space required by their icon, gap, and text");
   const benchmarksIcon = links[2].querySelector(".resource-icon");
   assert(benchmarksIcon.querySelector("path") && benchmarksIcon.querySelectorAll("circle").length === 4
     && !benchmarksIcon.querySelector("rect"), "Benchmarks icon is not the requested line chart");
@@ -389,9 +403,19 @@ async function run() {
     `About resource colors do not follow the ${theme} theme`);
   }
   frame.style.width = "215px";
+  const narrowLinks = [...panel().querySelectorAll(".about-links a")];
+  const narrowLinksRect = find(".about-links").getBoundingClientRect();
+  const narrowLinkRects = narrowLinks.map((link) => link.getBoundingClientRect());
+  const narrowRows = new Map();
+  for (const rect of narrowLinkRects) {
+    const row = Math.round(rect.top);
+    narrowRows.set(row, Math.max(narrowRows.get(row) ?? Number.NEGATIVE_INFINITY, rect.right));
+  }
   assert(panel().documentElement.scrollWidth <= frame.clientWidth
-    && about.getBoundingClientRect().right <= find("main").getBoundingClientRect().right - 15,
-  "Product information overflows or is clipped at a narrow panel width");
+    && about.getBoundingClientRect().right <= find("main").getBoundingClientRect().right - 15
+    && narrowRows.size > 1
+    && [...narrowRows.values()].every((right) => Math.abs(right - narrowLinksRect.right) < 1),
+  "Product links do not wrap and remain right-aligned without horizontal overflow at a narrow width");
   frame.style.width = "";
   send({ method: "ui/notifications/host-context-changed", params: { theme: "light" } });
   await until(() => panel().documentElement.dataset.theme === "light", "About did not restore the light theme");
