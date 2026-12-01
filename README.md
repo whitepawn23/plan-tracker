@@ -25,7 +25,50 @@ The main screenshot was captured in ChatGPT Work with the fictional inventory ar
 
 ![Plan Tracker settings in the light theme](docs/screenshots/panel-settings-light.png)
 
-## Local Installation
+## Option 1 — Use the Hosted MCP Server
+
+This is the quickest way to use Plan Tracker in ChatGPT Work. It requires no local installation, build, or infrastructure.
+
+**Private preview.** The hosted MCP server is available only to authorized participants. Public access remains closed until user authentication is implemented. **No authentication** is the ChatGPT connection setting for this preview and does not grant access to the service. Use this option only if you already have approval to access the preview.
+
+### Add the hosted server and install the plugin
+
+Use a ChatGPT account or workspace with access to Work and permission to add and install custom MCP servers. If **Add custom MCP server** is missing, ask your workspace administrator about its plugin policy.
+
+1. Sign in to ChatGPT and open [Plugins](https://chatgpt.com/plugins). Select **+**, then **Add custom MCP server**.
+2. Enter these values.
+
+   | Field | Value |
+   | --- | --- |
+   | **Name** | Plan Tracker |
+   | **Description** | Persistent work planning, progress tracking, and task continuity for AI agents. |
+   | **Connection** | HTTPS |
+   | **URL** | https://plan-tracker.jling.tech/mcp |
+   | **Authentication** | No authentication |
+
+3. Review ChatGPT's risk warning and select **I understand and want to continue**.
+4. Select **Create as a plugin** and review the discovered tools and panel metadata.
+5. Open your personal Plugins directory, choose **Plan Tracker**, and select **+** or **Install**.
+
+### Use Plan Tracker in ChatGPT Work
+
+1. Return to ChatGPT, switch to **Work**, and start a new conversation.
+2. Type `@`, select **Plan Tracker**, and send this example using synthetic data.
+
+   ```text
+   Create a plan titled “Sample catalog review” with the objective “Verify the sample catalog” and two activities: “Compare sample records” and “Summarize discrepancies”. Then open the Plan Tracker panel for this plan.
+   ```
+
+3. Confirm that the plan appears in the panel. If the panel does not open automatically, ask in the same conversation: `Open the Plan Tracker panel for the active plan.`
+4. Try a progress update in the same conversation: `Mark “Compare sample records” as complete and show the updated plan.`
+
+See the [OpenAI Plugins quickstart](https://developers.openai.com/plugins/quickstart) for the ChatGPT setup flow.
+
+## Option 2 — Self-host Plan Tracker
+
+Run your own Plan Tracker MCP server to control its runtime and storage. Connect it to ChatGPT Work through Secure MCP Tunnel or your own HTTPS service, or use the dedicated local listener for Codex.
+
+### Local Installation
 
 Install Git, Node.js 24 or later, and npm. Clone the repository, install its locked dependencies, build the runtime and panel, and start the server:
 
@@ -81,19 +124,18 @@ Both listeners bind to IPv4 loopback. Enabling a listener does not add user auth
 
 The npm package is marked `private: true`; publishing to npm is outside the distribution scope. `npm pack` is not a supported public distribution procedure.
 
-## Installation in ChatGPT Work
+### Installation in ChatGPT Work
 
 You need access to ChatGPT Work and permission to add and install custom MCP servers in the selected account or workspace. If **Add custom MCP server** is missing, check the workspace's plugin policy with its administrator. This procedure follows OpenAI's [Plugins quickstart](https://developers.openai.com/plugins/quickstart) and [Connect and test your plugin](https://developers.openai.com/plugins/deploy/connect-chatgpt).
 
-### Choose an authorized runtime endpoint
+#### Choose an authorized runtime endpoint
 
-Plan Tracker is self-hosted software. The repository does not provide a public MCP endpoint. Choose one of these routes before opening Plugins:
+Choose how ChatGPT will reach your server before opening Plugins:
 
 - **Self-hosted development:** use the [Secure MCP Tunnel steps](#start-a-secure-mcp-tunnel) to connect ChatGPT to a local runtime.
 - **Self-hosted HTTPS service:** use only an endpoint you control and have configured for ChatGPT, at its Streamable HTTP `/mcp` path. The runtime does not authenticate users or authorize tools per user. Do not expose it to the public Internet without a separately reviewed access-control boundary.
-- The hosted service is available through an authorized private preview.
 
-### Start a Secure MCP Tunnel
+#### Start a Secure MCP Tunnel
 
 1. Start Plan Tracker with `npm start` and run the check in [Local Installation](#local-installation) against the loopback endpoint.
 2. In OpenAI Platform's Tunnels settings, create or select a tunnel, give its runtime-key principal Tunnels Read + Use, and associate it with the target ChatGPT workspace. Install the official `tunnel-client` on the machine running Plan Tracker.
@@ -116,7 +158,7 @@ Plan Tracker is self-hosted software. The repository does not provide a public M
 
    This verifies local tunnel startup. Complete the ChatGPT steps below and invoke a tool to verify the end-to-end connection. See the [OpenAI tunnel setup guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and [client onboarding guide](https://github.com/openai/tunnel-client/blob/master/docs/onboarding.md).
 
-### Add and install the MCP connection
+#### Add and install the MCP connection
 
 1. Sign in to ChatGPT and open [Plugins](https://chatgpt.com/plugins). Select **+**, then **Add custom MCP server**.
 2. Fill out the form using the values below.
@@ -140,7 +182,7 @@ Plan Tracker is self-hosted software. The repository does not provide a public M
 
    Confirm that the plan is created and the Plan Tracker panel opens. If it does not open automatically, ask in the same conversation: `Open the Plan Tracker panel for the active plan.` The panel reads plan state from the MCP runtime; its visibility does not install or host the runtime.
 
-### Add the tracking skill for natural follow-through
+#### Add the tracking skill for natural follow-through
 
 The steps above install the MCP connection and its tools. They do **not** add the `track-agent-execution` skill, which teaches the agent when to create a plan, record real milestones, and show progress during later work. OpenAI describes this separation as MCP providing live tools and a skill providing their repeatable workflow ([Skills](https://developers.openai.com/plugins/build/skills)).
 
@@ -179,7 +221,7 @@ Keep the staged package local and out of version control. Create or update `.age
 
 Open this repository in ChatGPT Desktop, restart the app so it discovers the repository marketplace, and open the Plugins Directory. Choose the `plan-tracker-local` source and install **Plan Tracker**. Start a new Work conversation with the local plugin enabled. See OpenAI's [local plugin installation guide](https://developers.openai.com/plugins/build/plugins) for the supported local marketplace workflow.
 
-## Installation in Codex
+### Installation in Codex
 
 Build the runtime using [Local Installation](#local-installation), then enable the dedicated Codex listener:
 
