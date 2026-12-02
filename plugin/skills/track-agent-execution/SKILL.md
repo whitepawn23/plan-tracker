@@ -18,7 +18,7 @@ Use Plan Tracker with synthetic data only. Write plan content in the user's lang
 - On supported hosts, call `plan_panel` once when tracking a new plan unless it is already open. Reopen it on request or when context indicates it closed and needs to be shown. Do not probe for panel state.
 - Mark the current executable activity `in_progress` before starting. Record actual milestones and combine handoffs in one update when practical. Preserve completed work and IDs when adapting scope. Mark work complete when its scope is satisfied. Read history only when a decision depends on earlier revisions.
 - Use `blocked` for a real impediment and `deferred` for deliberate postponement. Supply the corresponding reason. Resume deferred work only with justification. Use `cancelled` for work removed from scope. Continue independent work when possible, and leave the plan open while work remains blocked or deferred.
-- Never use `set_status` on an activity with children. The server automatically derives its state and progress from its subactivities. Only one executable activity can be in progress. Use `parentActivityId` to add or reorder children. Add a first child only to a root that has never left pending.
+- Never use `set_status` on an activity with children. The server automatically derives its state and progress from its subactivities. Only one executable activity can be in progress. Use `parentActivityId` to add or reorder children. You can add pending children to a root in any state. After splitting the current activity, mark the child where work is continuing `in_progress`. Changing the title or description of completed executable work returns it to `pending` and recalculates the enclosing stage.
 
 ## Write and recover
 

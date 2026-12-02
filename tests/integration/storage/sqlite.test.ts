@@ -832,8 +832,6 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   await reject(1, [{ type: "reopen_activity", activityId: parent.activityId }], "derived_status");
   await reject(1, [set(a.activityId, "in_progress"), set(b.activityId, "in_progress")], "too_many_active");
   await reject(1, [set(a.activityId, "in_progress"), set(roots[0].activityId, "in_progress")], "too_many_active");
-  await reject(1, [set(roots[0].activityId, "completed"), { type: "reopen_activity", activityId: roots[0].activityId },
-    add(roots[0].activityId)], "invalid_parent_conversion");
   await reject(1, [{ type: "reorder_activities", parentActivityId: parent.activityId,
     activityIds: [a.activityId, b.activityId, c.activityId, roots[0].activityId] }], "invalid_activity_order");
   assert.deepEqual(await read(planId), { status: "snapshot", plan: initial });
@@ -841,7 +839,6 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   const started = await write(update(1, [set(d.activityId, "in_progress")]));
   assert.equal(started.currentActivityId, d.activityId);
   assert.equal(group(started).status, "in_progress");
-  await reject(2, [set(roots[6].activityId, "in_progress"), add(roots[6].activityId)], "invalid_parent_conversion");
   const activate = { planId: earlier.planId, expectedSelectionRevision: 2, replaceUnfinished: true, operationId: randomUUID() };
   assert.equal((await server.call("plan_activate", activate)).structuredContent?.code, "active_activity");
   assert.equal((await server.call("plan_create", { ...args, expectedSelectionRevision: 2, operationId: randomUUID() })).structuredContent?.code, "active_activity");
@@ -860,8 +857,6 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   assert.equal(group(partial, d.activityId).deferredReason, "Wait for the sample batch.");
   assert.deepEqual(await write(handoff), partial);
   await reject(2, [set(d.activityId, "pending")], "revision_conflict");
-  await reject(3, [add(roots[0].activityId)], "invalid_parent_conversion");
-  await reject(3, [add(roots[6].activityId)], "invalid_parent_conversion");
 
   const convert = await write(update(3, [
     set(d.activityId, "pending"), add(roots[5].activityId), add(parent.activityId),
@@ -924,6 +919,61 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   assert.equal(group(completed).derivedReason, undefined);
   assert.equal((await server.call("plan_activate", activate)).structuredContent?.changed, true);
   await reject(6, [set(d.activityId, "in_progress")], "inactive_plan");
+});
+
+test("adds subactivities after work starts and reopens completed stages on scope changes", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "agent-plan-tracker-scope-"));
+  const server = await start(join(dir, "plans.sqlite"));
+  t.after(async () => {
+    await server.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const detail = (title: string) => ({ title, description: "Compare the sample data." });
+  const initial = planSchema.parse((await server.call("plan_create", {
+    ...creation, activities: [detail("Review"), detail("Publish")],
+  })).structuredContent?.plan);
+  const [review, publish] = initial.activities;
+  const { planId } = initial;
+  const request = (expectedRevision: number, changes: Record<string, unknown>[]) =>
+    ({ planId, expectedRevision, changes, operationId: randomUUID() });
+  const write = async (input: ReturnType<typeof request>) =>
+    planSchema.parse((await server.call("plan_update", input)).structuredContent?.plan);
+  const add = (parentActivityId: string, title: string) => ({ type: "add_activity", parentActivityId, ...detail(title) });
+  const set = (activityId: string, status: string) => ({ type: "set_status", activityId, status });
+
+  const started = await write(request(1, [set(review.activityId, "in_progress")]));
+  assert.equal(started.currentActivityId, review.activityId);
+  const split = request(started.revision, [add(review.activityId, "Compare records"), add(review.activityId, "Check totals")]);
+  const splitPlan = await write(split);
+  const [stage, compare, totals] = splitPlan.activities;
+  assert.equal(stage.status, "pending");
+  assert.equal(compare.parentActivityId, review.activityId);
+  assert.equal(splitPlan.currentActivityId, null);
+  assert.deepEqual(await write(split), splitPlan);
+
+  const finished = await write(request(splitPlan.revision,
+    [compare, totals, publish].map(({ activityId }) => set(activityId, "completed"))));
+  assert.equal(finished.progressPercent, 100);
+  const edited = await write(request(finished.revision, [
+    { type: "rename_activity", activityId: compare.activityId, title: "Compare archived records" },
+  ]));
+  assert.deepEqual(edited.activities.map(({ status }) => status), ["pending", "pending", "completed", "completed"]);
+  assert.deepEqual(edited.activities[0].subactivityProgress, { completed: 1, total: 2, percent: 50 });
+  assert.equal(edited.progressPercent, 50);
+
+  const refinished = await write(request(edited.revision, [set(compare.activityId, "completed")]));
+  assert.equal(refinished.progressPercent, 100);
+  const expanded = await write(request(refinished.revision, [
+    add(review.activityId, "Review differences"), add(publish.activityId, "Publish revised totals"),
+  ]));
+  assert.deepEqual(expanded.activities.map(({ status }) => status),
+    ["pending", "completed", "completed", "pending", "pending", "pending"]);
+  assert.equal(expanded.progressPercent, 0);
+
+  const history = historyOutput.parse((await server.call("plan_history", { planId })).structuredContent);
+  assert.deepEqual(history.entries.map(({ revision }) => revision), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(history.entries[3].hierarchy?.progressPercent, 100);
+  assert.equal(history.entries[4].hierarchy?.progressPercent, 50);
 });
 
 test("serializes independent SQLite processes and recovers after write contention", { timeout: 20000 }, async (t) => {

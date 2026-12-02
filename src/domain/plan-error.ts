@@ -12,7 +12,7 @@ export const PlanErrorCode = {
   /** Content revision does not match. */ RevisionConflict: "revision_conflict",
   /** Plan is unavailable in this context. */ PlanNotFound: "plan_not_found",
   /** Parent activity is not a valid root. */ InvalidParent: "invalid_parent",
-  /** Root activity cannot be converted into a parent. */ InvalidParentConversion: "invalid_parent_conversion",
+  /** Legacy code for first-subactivity conversions rejected by older runtimes. */ InvalidParentConversion: "invalid_parent_conversion",
   /** Maximum number of subactivities was exceeded. */ TooManySubactivities: "too_many_subactivities",
   /** Order does not contain exactly the full group. */ InvalidActivityOrder: "invalid_activity_order",
   /** Activity does not belong to the plan. */ ActivityNotFound: "activity_not_found",

@@ -16,7 +16,8 @@ export type ActivityUpdate = ReturnType<typeof summarizeActivities>;
 
 /**
  * Applies changes in order to a copy of the activities and validates final invariants.
- * Reopening is allowed only for terminal activities and clears their reasons; deferred
+ * Explicit reopening is allowed only for terminal activities. Editing completed executable
+ * work returns it to pending; adding children makes a root's state derived. Deferred
  * activities can resume only as deferred, pending, or in progress. Blocked and deferred
  * statuses require their corresponding reason. Parents derive status and progress from
  * their children, and at most one leaf can be in progress. PlanStore provides persistence atomicity.
@@ -28,19 +29,16 @@ export type ActivityUpdate = ReturnType<typeof summarizeActivities>;
  * strictly deterministic.
  * @param previousActivities Activities from the current snapshot.
  * @param changes Syntactically validated actions in requested order.
- * @param historicalWork IDs of childless roots with recorded work in earlier revisions.
  * @returns Ordered activities, executable leaves, and progress derived from the batch.
  * @throws {PlanError} If an action references invalid data or violates a domain rule.
  */
 export function applyActivityChanges(
   previousActivities: Plan["activities"],
   changes: ActivityChange[],
-  historicalWork: ReadonlySet<string>,
 ): ActivityUpdate {
   // This copy is the only structure that batch actions may mutate.
   const activities = previousActivities.map((activity) => ({ ...activity }));
   const byId = new Map(activities.map((activity) => [activity.activityId, activity]));
-  const stagedWork = new Set<string>();
 
   /** @param id UUID that must identify an existing root in the batch. */
   function root(id: string) {
@@ -57,11 +55,10 @@ export function applyActivityChanges(
       const siblings = activities.filter((activity) => activity.parentActivityId === parentActivityId);
       if (parentActivityId) {
         const parent = root(parentActivityId);
-        if (siblings.length === 0 && (parent.status !== ActivityStatus.Pending || stagedWork.has(parentActivityId)
-          || historicalWork.has(parentActivityId))) {
-          throw new PlanError(PlanErrorCode.InvalidParentConversion, "Only a pending activity with no prior state changes can receive its first subactivity.");
-        }
         if (siblings.length >= MAX_SUBACTIVITIES_PER_PARENT) throw new PlanError(PlanErrorCode.TooManySubactivities, `A root can contain up to ${MAX_SUBACTIVITIES_PER_PARENT} subactivities.`);
+        // A derived parent cannot retain reasons from its earlier executable state.
+        delete parent.blockedReason;
+        delete parent.deferredReason;
       }
       const activity = {
         activityId: randomUUID(), title, description, ...(parentActivityId && { parentActivityId }),
@@ -92,16 +89,19 @@ export function applyActivityChanges(
 
     const activity = byId.get(change.activityId);
     if (!activity) throw new PlanError(PlanErrorCode.ActivityNotFound, "Activity is not in this plan.");
-    if (change.type === ActivityChangeType.RenameActivity) {
-      activity.title = change.title;
-      continue;
-    }
-    if (change.type === ActivityChangeType.SetActivityDescription) {
-      if (change.description === null) delete activity.description;
+    const hasChildren = activities.some(({ parentActivityId }) => parentActivityId === activity.activityId);
+    if (change.type === ActivityChangeType.RenameActivity || change.type === ActivityChangeType.SetActivityDescription) {
+      const changed = change.type === ActivityChangeType.RenameActivity
+        ? activity.title !== change.title
+        : activity.description !== (change.description ?? undefined);
+      if (!changed) continue;
+      if (change.type === ActivityChangeType.RenameActivity) activity.title = change.title;
+      else if (change.description === null) delete activity.description;
       else activity.description = change.description;
+      if (!hasChildren && activity.status === ActivityStatus.Completed) activity.status = ActivityStatus.Pending;
       continue;
     }
-    if (activities.some(({ parentActivityId }) => parentActivityId === activity.activityId)) {
+    if (hasChildren) {
       throw new PlanError(PlanErrorCode.DerivedStatus, "Change the executable subactivities to update the derived parent state.");
     }
 
@@ -127,7 +127,6 @@ export function applyActivityChanges(
       throw new PlanError(PlanErrorCode.InvalidDeferral, "A deferred activity requires a reason. Only deferred activities have a deferral reason.");
     }
     activity.status = change.status;
-    if (change.status !== ActivityStatus.Pending) stagedWork.add(activity.activityId);
     if (change.blockedReason) activity.blockedReason = change.blockedReason;
     else delete activity.blockedReason;
     if (change.deferredReason) activity.deferredReason = change.deferredReason;

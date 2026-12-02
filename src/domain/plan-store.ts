@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 import { createInput } from "./contracts.js";
 import { ActivityStatus } from "./activity-status.js";
-import { ActivityChangeType } from "./activity-change-type.js";
 import { summarizeActivities } from "./activity-hierarchy.js";
 import { applyActivityChanges } from "./activity-updates.js";
 import { PlanError } from "./plan-error.js";
@@ -37,8 +36,6 @@ export interface PlanPersistence {
   findByContext(context: string): string | undefined;
   /** Finds the persisted result of a content operation. */
   findOperation(operationId: string): Operation | undefined;
-  /** Whether a root recorded work in its earlier revisions. */
-  hasActivityWork(planId: string, activityId: string): boolean;
   /** Checks whether a context has plans even without an active selection. */
   hasPlans(context: string): boolean;
   /** Checks existence and ownership at a specific revision. */
@@ -285,7 +282,7 @@ export class PlanStore {
 
   /**
    * Coordinates replay, access, selection, and revision checks before applying the ordered mutation.
-   * Historical-work lookup and revision append remain inside the transaction opened by `update`;
+   * The revision append remains inside the transaction opened by `update`;
    * an exception rolls back the entire batch.
    */
   private updatePlan(input: UpdateInput, context?: string): WriteResult {
@@ -312,17 +309,7 @@ export class PlanStore {
       throw new PlanError(PlanErrorCode.RevisionConflict, "Read the latest revision before retrying.", previous.revision);
     }
 
-    const rootsWithoutChildren = new Set(previous.activities
-      .filter(({ parentActivityId }) => !parentActivityId)
-      .map(({ activityId }) => activityId));
-    for (const { parentActivityId } of previous.activities) {
-      if (parentActivityId) rootsWithoutChildren.delete(parentActivityId);
-    }
-    const candidateRoots = new Set(input.changes.flatMap((change) =>
-      change.type === ActivityChangeType.AddActivity && change.parentActivityId ? [change.parentActivityId] : []));
-    const historicalWork = new Set([...candidateRoots].filter((activityId) =>
-      rootsWithoutChildren.has(activityId) && this.persistence.hasActivityWork(planId, activityId)));
-    const { activities, active, progress } = applyActivityChanges(previous.activities, input.changes, historicalWork);
+    const { activities, active, progress } = applyActivityChanges(previous.activities, input.changes);
     const plan: Plan = {
       ...previous,
       activities,

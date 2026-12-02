@@ -10,8 +10,6 @@ import type { Operation, PlanPersistence, PlanRecord, Selection } from "../domai
 import type { ListOutput, LookupOutput } from "../domain/contracts.js";
 import { migrations } from "./migrations.js";
 import { z } from "zod";
-import { ActivityChangeType } from "../domain/activity-change-type.js";
-import { ActivityStatus } from "../domain/activity-status.js";
 
 /** Historical limits of the persisted create format; these do not follow future input changes. */
 const HISTORICAL_CREATE_ROOT_LIMIT = 20;
@@ -330,23 +328,6 @@ export class SqlitePlanPersistence implements PlanPersistence {
     const row = this.db.prepare("SELECT operation, snapshot FROM plan_revisions WHERE operation_id = ?").get(operationId);
     if (!row) return undefined;
     return { signature: requiredText(row.operation), plan: planSchema.parse(JSON.parse(requiredText(row.snapshot))) };
-  }
-
-  /**
-   * Detects prior work in snapshots or operations to prevent retroactively
-   * adding children to roots that have left the pending state.
-   */
-  hasActivityWork(planId: string, activityId: string): boolean {
-    return Boolean(this.db.prepare(`
-      SELECT 1 FROM plan_revisions
-      WHERE plan_id = ? AND (
-        EXISTS (SELECT 1 FROM json_each(snapshot, '$.activities')
-          WHERE json_extract(value, '$.activityId') = ? AND json_extract(value, '$.status') <> ?)
-        OR EXISTS (SELECT 1 FROM json_each(operation, '$[1].changes')
-          WHERE json_extract(value, '$.activityId') = ?
-            AND json_extract(value, '$.type') = ? AND json_extract(value, '$.status') <> ?)
-      ) LIMIT 1
-    `).get(planId, activityId, ActivityStatus.Pending, activityId, ActivityChangeType.SetStatus, ActivityStatus.Pending));
   }
 
   /**

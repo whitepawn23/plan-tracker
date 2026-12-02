@@ -85,13 +85,14 @@ function changes<T extends typeof activityDetails | typeof newActivityDetails>(d
     z.strictObject({ type: z.literal(ActivityChangeType.ReopenActivity), activityId }),
     z.strictObject({
       type: z.literal(ActivityChangeType.AddActivity), ...details,
-      parentActivityId: activityId.optional().describe("Add a child to this root. The first child requires a root that has never left pending."),
+      parentActivityId: activityId.optional().describe("Add a pending child to this root, regardless of the root's status."),
     }),
-    z.strictObject({ type: z.literal(ActivityChangeType.RenameActivity), activityId, title }),
+    z.strictObject({ type: z.literal(ActivityChangeType.RenameActivity), activityId, title })
+      .describe("A changed title reopens a completed executable activity as pending."),
     z.strictObject({
       type: z.literal(ActivityChangeType.SetActivityDescription), activityId,
       description: activityDescription.nullable().describe("New description, or null to remove it."),
-    }),
+    }).describe("A changed description reopens a completed executable activity as pending."),
     z.strictObject({
       type: z.literal(ActivityChangeType.ReorderActivities), activityIds: z.array(activityId).min(1),
       parentActivityId: activityId.optional().describe("Reorder only this parent's children. Omit to reorder roots."),

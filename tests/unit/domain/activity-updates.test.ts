@@ -26,7 +26,7 @@ test("applies ordered changes, derives hierarchy/progress, and preserves the inp
     { type: "reorder_activities", activityIds: [secondId, firstId] },
   ];
 
-  const result = applyActivityChanges(previous, changes, new Set());
+  const result = applyActivityChanges(previous, changes);
 
   assert.deepEqual(result.activities.map(({ activityId }) => activityId).slice(0, 2), [secondId, firstId]);
   const child = result.activities[2];
@@ -40,22 +40,57 @@ test("applies ordered changes, derives hierarchy/progress, and preserves the inp
   assert.deepEqual(previous, [root(firstId, "First", 1), root(secondId, "Second", 2)]);
 });
 
-test("rejects historical conversion and discards a copy after a later invalid change", () => {
+test("converts a root in any state and drops executable reasons from the derived parent", () => {
+  const activityId = "00000000-0000-4000-8000-000000000003";
+  for (const status of ["pending", "in_progress", "completed", "cancelled", "blocked", "deferred"] as const) {
+    const source = {
+      ...root(activityId, "Root", 1, status),
+      ...(status === "blocked" && { blockedReason: "Blocker" }),
+      ...(status === "deferred" && { deferredReason: "Deferral" }),
+    };
+    const result = applyActivityChanges([source], [
+      { type: "add_activity", title: "Child", description: "Scope", parentActivityId: activityId },
+    ]);
+    assert.equal(result.activities[0].status, "pending", status);
+    assert.equal(result.activities[0].blockedReason, undefined);
+    assert.equal(result.activities[0].deferredReason, undefined);
+    assert.equal(result.activities[1].status, "pending");
+    assert.deepEqual(result.active, []);
+    assert.equal(source.status, status);
+  }
+});
+
+test("discards a copy after a later invalid change", () => {
   const activityId = "00000000-0000-4000-8000-000000000003";
   const previous = [root(activityId, "Root", 1)];
   const addChild: UpdateInput["changes"][number] = {
     type: "add_activity", title: "Child", description: "Scope", parentActivityId: activityId,
   };
 
-  assert.throws(() => applyActivityChanges(previous, [addChild], new Set([activityId])), (error) =>
-    error instanceof PlanError && error.code === "invalid_parent_conversion");
   assert.throws(() => applyActivityChanges(previous, [
     { type: "rename_activity", activityId, title: "Renamed" },
-    { type: "set_status", activityId, status: "in_progress" },
     addChild,
-  ], new Set()), (error) => error instanceof PlanError && error.code === "invalid_parent_conversion");
+    { type: "set_status", activityId, status: "in_progress" },
+  ]), (error) => error instanceof PlanError && error.code === "derived_status");
   assert.equal(previous[0].title, "Root");
   assert.equal(previous[0].status, "pending");
+});
+
+test("reopens completed executable work only when its details actually change", () => {
+  const activityId = randomUUID();
+  const finished = root(activityId, "Finished", 1, "completed");
+  const unchanged = applyActivityChanges([finished], [
+    { type: "rename_activity", activityId, title: finished.title },
+    { type: "set_activity_description", activityId, description: finished.description! },
+  ]);
+  assert.equal(unchanged.activities[0].status, "completed");
+  const changed = applyActivityChanges([finished], [
+    { type: "set_activity_description", activityId, description: null },
+  ]);
+  assert.equal(changed.activities[0].status, "pending");
+  assert.equal(changed.activities[0].description, undefined);
+  assert.equal(changed.progress.percent, 0);
+  assert.equal(finished.status, "completed");
 });
 
 test("clears reasons on resume and preserves explicit terminal transitions", () => {
@@ -70,7 +105,7 @@ test("clears reasons on resume and preserves explicit terminal transitions", () 
     { type: "reopen_activity", activityId: completedId },
   ];
 
-  const result = applyActivityChanges(previous, changes, new Set());
+  const result = applyActivityChanges(previous, changes);
 
   assert.equal(result.activities[0].status, "in_progress");
   assert.equal(result.activities[0].deferredReason, undefined);
@@ -109,7 +144,7 @@ test("preserves multilingual plan content without translation or normalization",
     { type: "set_status", activityId, status: "blocked", blockedReason },
   ];
 
-  const result = applyActivityChanges(previous, changes, new Set());
+  const result = applyActivityChanges(previous, changes);
 
   assert.equal(result.activities[0].title, title);
   assert.equal(result.activities[0].description, description);
