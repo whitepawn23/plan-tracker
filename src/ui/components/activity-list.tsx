@@ -15,26 +15,28 @@ export interface ActivityListProps {
 
 /** Renders root activities and subactivities with expansion local to each plan. */
 export function ActivityList({ plan }: ActivityListProps) {
-  const [initialActivity] = useState(() => plan.activities.find(({ activityId, parentActivityId }) =>
-    !parentActivityId && activityId === plan.currentActivityId)?.activityId);
+  const [initialRoots] = useState(() => new Set(plan.activities
+    .filter(({ parentActivityId, subactivityProgress, status }) =>
+      !parentActivityId && !subactivityProgress && status === ActivityStatus.InProgress)
+    .map(({ activityId }) => activityId)));
   const [expansion, setExpansion] = useState<Record<string, boolean>>({});
-  const currentChild = plan.activities.find(({ activityId, parentActivityId }) =>
-    parentActivityId && activityId === plan.currentActivityId);
-  const groups = new Map<string, Activity[]>();
-  for (const activity of plan.activities) {
-    if (!activity.parentActivityId) continue;
-    const siblings = groups.get(activity.parentActivityId);
-    if (siblings) siblings.push(activity);
-    else groups.set(activity.parentActivityId, [activity]);
-  }
   /** Distinguishes child-group expansion from an activity description. */
   const groupKey = (id: string) => `group-${id}`;
-  /** Combines explicit expansion with the initial opening of active work. */
-  const isOpen = (id: string) => expansion[id] ?? (
-    id === (currentChild?.parentActivityId && groupKey(currentChild.parentActivityId))
-    || id === currentChild?.activityId
-    || id === initialActivity
-  );
+  const openByDefault = new Set(initialRoots);
+  const groups = new Map<string, Activity[]>();
+  for (const activity of plan.activities) {
+    const { activityId, parentActivityId, status } = activity;
+    if (!parentActivityId) continue;
+    const siblings = groups.get(parentActivityId);
+    if (siblings) siblings.push(activity);
+    else groups.set(parentActivityId, [activity]);
+    if (status === ActivityStatus.InProgress) {
+      openByDefault.add(groupKey(parentActivityId));
+      openByDefault.add(activityId);
+    }
+  }
+  /** Manual expansion takes precedence over defaults for active work. */
+  const isOpen = (id: string) => expansion[id] ?? openByDefault.has(id);
   const expandable = [
     ...plan.activities.filter(({ description }) => description !== undefined).map(({ activityId }) => activityId),
     ...Array.from(groups.keys(), groupKey),

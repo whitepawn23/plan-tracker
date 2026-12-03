@@ -243,7 +243,7 @@ Copy the [tracking skill](plugin/skills/track-agent-execution/SKILL.md) to `.age
 ## Usage
 
 - **Create and view.** “Create a plan to review a sample catalog. Include comparing records and summarizing discrepancies. Show the plan in the panel.”
-- **Track a task.** “Review the sample catalog and keep Plan Tracker updated as you finish each activity.” With the skill enabled, the agent finds or creates a plan and records milestones as they happen.
+- **Track a task.** “Review the sample catalog and keep Plan Tracker updated as you finish each activity.” With the skill enabled, the agent finds or creates a plan and records milestones as they happen. Activities and subactivities can be in progress concurrently within the same plan.
 - **Revise a stage.** Ask the agent to add a subactivity to a stage even after work has started or finished. New subactivities start pending. Changing the title or description of a completed subactivity returns it to pending, and the stage status and progress are recalculated.
 - **Resume.** “Show my active plan in this conversation and resume the next available activity.” To resume an earlier plan, ask the agent to activate it. The panel's selector only changes the view.
 

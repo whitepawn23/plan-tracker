@@ -114,7 +114,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
 
     server.registerTool("plan_update", {
       title: "Update work plan",
-      description: "Update the existing plan at real milestones. Include parentActivityId to add or reorder subactivities. Never use set_status on an activity with children. The server derives its state from its subactivities. For deliberate postponement use deferred with deferredReason. Include a specific description for each new activity. Apply the changes together against the latest revision.",
+      description: "Update the existing plan at real milestones. Multiple executable activities can be in progress together. Include parentActivityId to add or reorder subactivities. Never use set_status on an activity with children. The server derives its state from its subactivities. For deliberate postponement use deferred with deferredReason. Include a specific description for each new activity. Apply the changes together against the latest revision.",
       inputSchema: updateInput, outputSchema: planOutput, annotations: write,
     }, (input, ctx) => run("plan_update", "agent", ctx.mcpReq._meta, (context) => {
       const { plan, replayed } = store.update(input, context);

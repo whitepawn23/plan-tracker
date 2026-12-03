@@ -20,7 +20,7 @@ export type ActivityUpdate = ReturnType<typeof summarizeActivities>;
  * work returns it to pending; adding children makes a root's state derived. Deferred
  * activities can resume only as deferred, pending, or in progress. Blocked and deferred
  * statuses require their corresponding reason. Parents derive status and progress from
- * their children, and at most one leaf can be in progress. PlanStore provides persistence atomicity.
+ * their children. PlanStore provides persistence atomicity.
  * Does not modify the `previousActivities` array or its objects. It creates a new array and shallow
  * copies of its activities; nested object values retain shared references to the input.
  * The batch mutates only top-level properties on the copies, never nested values. The result
@@ -133,7 +133,5 @@ export function applyActivityChanges(
     else delete activity.deferredReason;
   }
 
-  const summary = summarizeActivities(activities);
-  if (summary.active.length > 1) throw new PlanError(PlanErrorCode.TooManyActive, "At most one activity may be in progress.");
-  return summary;
+  return summarizeActivities(activities);
 }

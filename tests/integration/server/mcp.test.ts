@@ -117,11 +117,13 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
   assert.equal(planSchema.parse(inProgress.structuredContent?.plan).currentActivityId, first);
   assert.deepEqual((await call("plan_update", start, sessionA)).structuredContent, inProgress.structuredContent);
   const otherActive = mutation(2, [{ type: "set_status", activityId: second, status: "in_progress" }]);
-  assert.equal((await call("plan_update", otherActive, sessionA)).structuredContent?.code, "too_many_active");
-  const noReason = mutation(2, [{ type: "set_status", activityId: second, status: "blocked" }]);
+  const parallel = planSchema.parse((await call("plan_update", otherActive, sessionA)).structuredContent?.plan);
+  assert.equal(parallel.currentActivityId, first);
+  assert.deepEqual(parallel.activities.map(({ status }) => status), ["in_progress", "in_progress", "pending"]);
+  const noReason = mutation(3, [{ type: "set_status", activityId: second, status: "blocked" }]);
   assert.equal((await call("plan_update", noReason, sessionA)).structuredContent?.code, "invalid_blocker");
-  assert.deepEqual((await call("plan_get", { planId: initial.planId, knownRevision: 2 }, sessionA)).structuredContent,
-    { result: { status: "unchanged", planId: initial.planId, revision: 2 }, selectionRevision: 1 });
+  assert.deepEqual((await call("plan_get", { planId: initial.planId, knownRevision: 3 }, sessionA)).structuredContent,
+    { result: { status: "unchanged", planId: initial.planId, revision: 3 }, selectionRevision: 1 });
 
   const changes = [
     { type: "set_status", activityId: first, status: "completed" },
@@ -129,20 +131,20 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
     { type: "set_status", activityId: third, status: "cancelled" },
   ];
   const writes = await Promise.all([
-    call("plan_update", mutation(2, changes), sessionA),
-    call("plan_update", mutation(2, changes), sessionA),
+    call("plan_update", mutation(3, changes), sessionA),
+    call("plan_update", mutation(3, changes), sessionA),
   ]);
   const winner = writes.find((result) => !result.isError)!;
   const updated = planSchema.parse(winner.structuredContent?.plan);
-  assert.equal(updated.revision, 3);
+  assert.equal(updated.revision, 4);
   assert.equal(updated.progressPercent, 50);
   assert.equal(updated.activities[1].blockedReason, "A synthetic record is missing.");
   assert.equal(updated.currentActivityId, null);
-  assert.deepEqual(writes.find(({ isError }) => isError)?.structuredContent, { code: "revision_conflict", revision: 3 });
+  assert.deepEqual(writes.find(({ isError }) => isError)?.structuredContent, { code: "revision_conflict", revision: 4 });
 
-  const implicitReopen = mutation(3, [{ type: "set_status", activityId: first, status: "pending" }]);
+  const implicitReopen = mutation(4, [{ type: "set_status", activityId: first, status: "pending" }]);
   assert.equal((await call("plan_update", implicitReopen, sessionA)).structuredContent?.code, "invalid_transition");
-  const reopen = mutation(3, [{ type: "reopen_activity", activityId: first }]);
+  const reopen = mutation(4, [{ type: "reopen_activity", activityId: first }]);
   assert.equal(planSchema.parse((await call("plan_update", reopen, sessionA)).structuredContent?.plan).activities[0].status, "pending");
 });
 
