@@ -860,6 +860,34 @@ async function run() {
   await until(() => panel().documentElement.dataset.theme === "light", "Hierarchy did not receive light theme");
   assert(css(group(rootId).querySelector(".in_progress")).backgroundColor !== darkHighlight,
     "The running child highlight did not respect the theme");
+
+  const otherParent = third.activities.find(({ activityId }) => activityId === blockedId);
+  const otherChild = third.activities.find(({ parentActivityId }) => parentActivityId === blockedId);
+  const parallelRoot = activity("in_progress", 4);
+  children[0].status = "in_progress";
+  otherParent.status = "in_progress";
+  otherChild.status = "in_progress";
+  delete otherParent.derivedReason;
+  delete otherChild.blockedReason;
+  third.activities[0].subactivityProgress = { completed: 0, total: 5, percent: 0 };
+  third.activities.push(parallelRoot);
+  third.activityProgress = { completed: 1, total: 4, percent: 25 };
+  third.progressPercent = 25;
+  third.revision += 1;
+  third.updatedAt = new Date().toISOString();
+  button("Refresh").click();
+  await until(() => !group(blockedId).hidden && !button("Refresh").disabled, "Parallel child group did not open");
+  for (const row of [children[0], children[1], otherChild, parallelRoot]) {
+    const control = descriptionToggle(row.activityId);
+    const status = control.parentElement.querySelector(".activity-status");
+    assert(status.textContent === "In progress" && status.getClientRects().length > 0,
+      "A parallel activity was not visible with its in-progress status");
+  }
+  assert(descriptionToggle(children[0].activityId).getAttribute("aria-expanded") === "true"
+    && descriptionToggle(otherChild.activityId).getAttribute("aria-expanded") === "true",
+  "Parallel child descriptions did not open");
+  checks.push("Concurrent root and child activities are visible across groups");
+
   toolbar.click();
   await until(() => group(rootId).hidden, "The running group did not collapse");
   assert(individual.clientHeight > 0 && descriptionToggle(rootId).getAttribute("aria-expanded") === "true",

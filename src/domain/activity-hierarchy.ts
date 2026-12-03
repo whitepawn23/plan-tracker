@@ -28,7 +28,7 @@ export function deriveParent(children: readonly Activity[]): Pick<Activity, "sta
 }
 
 /**
- * Sorts roots and children by position, and calculates statuses, active activity, and progress.
+ * Sorts roots and children by position, and calculates statuses, active leaves, and progress.
  * Does not sort or modify the input array or objects. Derived roots are
  * new projections; other entries share references, and the output is read-only.
  * @param activities Flat activities with valid relationships and positions.

@@ -20,7 +20,7 @@ export const PlanErrorCode = {
   /** Status transition is not allowed. */ InvalidTransition: "invalid_transition",
   /** Blocker reason does not match the status. */ InvalidBlocker: "invalid_blocker",
   /** Deferral reason does not match the status. */ InvalidDeferral: "invalid_deferral",
-  /** More than one activity is in progress. */ TooManyActive: "too_many_active",
+  /** Legacy code for parallel activity updates rejected by older runtimes. */ TooManyActive: "too_many_active",
   /** Codex does not support manual-reference recovery. */ ManualReferenceUnsupported: "manual_reference_unsupported",
   /** Context metadata has an invalid format. */ ContextInvalid: "context_invalid",
   /** SQLite is temporarily busy. */ StorageBusy: "storage_busy",

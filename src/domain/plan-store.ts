@@ -238,7 +238,7 @@ export class PlanStore {
     if (!previous) return revision;
     const { plan } = this.find(previous, context);
     if (plan.activities.some(({ status, subactivityProgress }) => status === ActivityStatus.InProgress && !subactivityProgress)) {
-      throw new PlanError(PlanErrorCode.ActiveActivity, "Transition the activity in progress before switching plans.");
+      throw new PlanError(PlanErrorCode.ActiveActivity, "Transition all activities in progress before switching plans.");
     }
     if (!input.replaceUnfinished && plan.activities.some(({ status, parentActivityId }) =>
       !parentActivityId && status !== ActivityStatus.Completed && status !== ActivityStatus.Cancelled)) {
@@ -317,6 +317,7 @@ export class PlanStore {
       updatedAt: new Date().toISOString(),
       progressPercent: progress.percent,
       activityProgress: progress,
+      // Keep the legacy pointer to the first executable activity in plan order.
       currentActivityId: active[0]?.activityId ?? null,
     };
     this.persistence.appendRevision(operationId, { signature, plan });

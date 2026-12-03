@@ -389,7 +389,6 @@ test("defers, resumes and persists activities atomically with their reasons", as
   assert.equal(partial.progressPercent, 25);
   assert.equal(partial.currentActivityId, second);
   assert.deepEqual(await apply(deferredPending), partial);
-  await reject(mutation(2, status(first, "in_progress")), "too_many_active");
   await reject(mutation(2, status(first, "completed")), "invalid_transition");
   await reject(mutation(2, status(second, "deferred", postpone), status(fourth, "deferred", postpone)), "invalid_transition");
   assert.deepEqual((await server.call("plan_get", {})).structuredContent?.result, { status: "snapshot", plan: partial });
@@ -402,9 +401,12 @@ test("defers, resumes and persists activities atomically with their reasons", as
   assert.equal(switched.activities[2].blockedReason, undefined);
   assert.equal(switched.activities[2].deferredReason, postpone.deferredReason);
   await reject(mutation(2, status(third, "pending")), "revision_conflict");
-  const resumed = await apply(mutation(3, status(third, "pending"), status(first, "completed")));
+  const resumed = await apply(mutation(3, status(second, "in_progress"), status(third, "in_progress"),
+    status(first, "completed")));
   assert.equal(resumed.activities[2].deferredReason, undefined);
   assert.equal(resumed.progressPercent, 50);
+  assert.deepEqual(resumed.activities.map(({ status }) => status), ["completed", "in_progress", "in_progress", "completed"]);
+  assert.equal(resumed.currentActivityId, second);
   await server.close();
   server = await start(path);
   assert.deepEqual((await server.call("plan_get", {})).structuredContent?.result, { status: "snapshot", plan: resumed });
@@ -830,15 +832,16 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   await reject(1, [{ ...add(parent.activityId), parentActivityId: randomUUID() }], "invalid_parent");
   await reject(1, [set(parent.activityId, "completed")], "derived_status");
   await reject(1, [{ type: "reopen_activity", activityId: parent.activityId }], "derived_status");
-  await reject(1, [set(a.activityId, "in_progress"), set(b.activityId, "in_progress")], "too_many_active");
-  await reject(1, [set(a.activityId, "in_progress"), set(roots[0].activityId, "in_progress")], "too_many_active");
   await reject(1, [{ type: "reorder_activities", parentActivityId: parent.activityId,
     activityIds: [a.activityId, b.activityId, c.activityId, roots[0].activityId] }], "invalid_activity_order");
   assert.deepEqual(await read(planId), { status: "snapshot", plan: initial });
 
-  const started = await write(update(1, [set(d.activityId, "in_progress")]));
-  assert.equal(started.currentActivityId, d.activityId);
+  const started = await write(update(1, [set(roots[6].activityId, "in_progress"), set(d.activityId, "in_progress"),
+    set(a.activityId, "in_progress")]));
+  assert.equal(started.currentActivityId, a.activityId);
   assert.equal(group(started).status, "in_progress");
+  assert.deepEqual(started.activities.filter(({ status }) => status === "in_progress").map(({ activityId }) => activityId),
+    [parent.activityId, a.activityId, d.activityId, roots[6].activityId]);
   const activate = { planId: earlier.planId, expectedSelectionRevision: 2, replaceUnfinished: true, operationId: randomUUID() };
   assert.equal((await server.call("plan_activate", activate)).structuredContent?.code, "active_activity");
   assert.equal((await server.call("plan_create", { ...args, expectedSelectionRevision: 2, operationId: randomUUID() })).structuredContent?.code, "active_activity");
@@ -846,7 +849,7 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   const handoff = update(2, [
     ...roots.slice(0, 5).map(({ activityId }) => set(activityId, "completed")),
     ...[a, b, c].map(({ activityId }) => set(activityId, "completed")),
-    set(roots[6].activityId, "in_progress"), set(roots[6].activityId, "pending"),
+    set(roots[6].activityId, "pending"),
     set(d.activityId, "deferred", { deferredReason: "Wait for the sample batch." }),
   ]);
   const partial = await write(handoff);
@@ -869,7 +872,6 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   assert.equal(group(convert, roots[5].activityId).description, roots[5].description);
   const added = convert.activities.filter(({ parentActivityId }) => parentActivityId === parent.activityId).at(-1)!;
   const otherChild = convert.activities.find(({ parentActivityId }) => parentActivityId === roots[5].activityId)!;
-  await reject(4, [set(d.activityId, "in_progress"), set(otherChild.activityId, "in_progress")], "too_many_active");
   await reject(4, [set(d.activityId, "blocked")], "invalid_blocker");
 
   const finalRequest = update(4, [
@@ -903,6 +905,8 @@ test("persists hierarchical plans with atomic progress, order and complete revis
   assert.deepEqual(history.entries.map(({ revision }) => revision), [1, 2, 3, 4, 5]);
   assert.deepEqual(history.entries[0].hierarchy?.activities.slice(0, 2).map(({ activityId, parentActivityId }) => [activityId, parentActivityId]),
     [[parent.activityId, undefined], [a.activityId, parent.activityId]]);
+  assert.deepEqual(history.entries[1].hierarchy?.activities.filter(({ status }) => status === "in_progress")
+    .map(({ activityId }) => activityId), [parent.activityId, a.activityId, d.activityId, roots[6].activityId]);
   assert.equal(history.entries[2].hierarchy?.progressPercent, 45.5);
   for (const [index, reasons] of [[2, { deferredReason: "Wait for the sample batch." }],
     [4, { blockedReason: "The sample batch is missing." }]] as const) {
