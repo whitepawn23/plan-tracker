@@ -195,6 +195,7 @@ test("rejects invalid input and unexpected HTTP origins", async () => {
 });
 
 test("refreshes a Work panel across missing or mismatched session metadata using its opening grant", async () => {
+  const diagnosticStart = logs.length;
   const openingContext = { "openai/session": "synthetic-panel-opening" };
   const otherContext = { "openai/session": "synthetic-other-panel" };
   const openedPlan = planSchema.parse((await call("plan_create", makePlan("Panel opening"), openingContext)).structuredContent?.plan);
@@ -225,6 +226,14 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   assert.equal((await call("plan_get", { ...args, panelReadGrant: `1.${"0".repeat(64)}` })).structuredContent?.code, "plan_not_found");
   assert.equal((await call("plan_get", { ...args, view: undefined })).structuredContent?.code, "invalid_plan");
   assert.equal((await call("plan_get", { ...args, manualReference: true })).structuredContent?.code, "invalid_plan");
+  const panelLookup = { view: "panel", planId: openedPlan.planId };
+  await call("plan_get", panelLookup);
+  await call("plan_get", { ...panelLookup, manualReference: true });
+  const diagnostics = logs.slice(diagnosticStart).map((line) => JSON.parse(line));
+  for (const [source, outcome] of [["panel", "plan_not_found"], ["panel-grant", "snapshot"],
+    ["panel-grant", "plan_not_found"], ["panel-manual", "snapshot"]]) {
+    assert.ok(diagnostics.some((entry) => entry.source === source && entry.outcome === outcome));
+  }
   assert.ok(server?.codexUrl);
   const codex = new Client({ name: "panel-grant-codex-isolation", version: "1.0.0" });
   clients.push(codex);

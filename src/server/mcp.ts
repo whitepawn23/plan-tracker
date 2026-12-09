@@ -155,7 +155,8 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
       description: "Read the active plan before working. Use planId to read another plan from this conversation without activating it.",
       inputSchema: getInput, outputSchema: lookupOutput, annotations: readOnly,
       _meta: { ui: { visibility: ["model", "app"] } },
-    }, (input, ctx) => run("plan_get", input.view ?? "unspecified", ctx.mcpReq._meta,
+    }, (input, ctx) => run("plan_get", input.panelReadGrant ? "panel-grant"
+      : input.view === "panel" && input.manualReference ? "panel-manual" : input.view ?? "unspecified", ctx.mcpReq._meta,
       (context) => read(input, context)));
 
     server.registerTool("plan_list", {

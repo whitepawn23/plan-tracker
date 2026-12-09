@@ -24,7 +24,7 @@ export function Panel() {
   const settingsTitle = useRef<HTMLHeadingElement>(null);
   const focusAfterNavigation = useRef(false);
   const [reference, setReference] = useState("");
-  const { result, problem, navigation, selectedId, manualBusy, ready, readings,
+  const { result, problem, navigation, selectedId, manualBusy, ready, signedRefresh, readings,
     refresh, loadReference: requestReference, selectPlan, openExternalLink } = usePanelSession({
     onToolReference: setReference,
     onHostTheme: applyDocumentTheme,
@@ -118,7 +118,7 @@ export function Panel() {
     </div>
     {settingsOpen && <PanelSettings preferences={preferences} onPreferenceChange={updatePreference}
       onReset={resetPreferences} reference={reference} onReferenceChange={editReference}
-      referenceError={referenceError} ready={ready} onReferenceSubmit={loadReference}
+      referenceError={referenceError} ready={ready} signedRefresh={signedRefresh} onReferenceSubmit={loadReference}
       onUseChatLink={useChatLink} onOpenExternalLink={openExternalLink} panelVersion={PANEL_VERSION} />}
   </main>;
 }

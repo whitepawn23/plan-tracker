@@ -90,6 +90,7 @@ let activePlan = plan;
 let catalog = [plan];
 let selectionRevision = 1;
 let grantedPlan;
+let widgetToolResult;
 const syntheticReadGrant = `9999999999999.${"a".repeat(64)}`;
 let widgetInstance = "first-chat";
 const widgetStates = new Map();
@@ -97,6 +98,7 @@ window.createWidgetBridge = () => {
   const instance = widgetInstance;
   return {
     get widgetState() { return widgetStates.get(instance); },
+    get toolResponseMetadata() { return widgetToolResult && { mcp_tool_result: widgetToolResult }; },
     setWidgetState(state) { widgetStates.set(instance, structuredClone(state)); },
   };
 };
@@ -351,29 +353,48 @@ async function run() {
   await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after startup checks");
   checks.push("Authorized initial plan, failed context refresh, and recovery without manual reference access");
 
-  holdNext = true;
-  frame.src = "/panel";
-  await until(() => held, "Initial read was not held for the signed opening result");
-  send({ method: "ui/notifications/tool-result", params: {
+  const signedOpeningResult = {
     content: [], structuredContent: { result: { status: "snapshot", plan } },
     _meta: { panelReadGrant: syntheticReadGrant },
-  } });
-  await until(() => find("#plan-title")?.textContent === plan.title, "Signed opening result did not display");
-  const otherChat = { ...plan, planId: crypto.randomUUID(), title: "Other chat's plan" };
-  activePlan = otherChat;
-  catalog = [otherChat];
-  grantedPlan = { ...plan, title: "Updated by a signed read", revision: plan.revision + 1 };
-  const firstRead = held;
-  held = undefined;
-  answer(firstRead);
-  await until(() => find("#plan-title")?.textContent === grantedPlan.title, "The granted read did not refresh the original plan");
-  assert(!find(".notice"), "The signed refresh left the panel in error");
-  grantedPlan = undefined;
-  activePlan = plan;
-  catalog = [plan];
+  };
+  for (const useWidgetMetadata of [false, true]) {
+    holdNext = true;
+    widgetToolResult = useWidgetMetadata ? signedOpeningResult : undefined;
+    frame.src = useWidgetMetadata ? "/panel-hosted" : "/panel";
+    await until(() => held, "Initial read was not held for the signed opening result");
+    if (!useWidgetMetadata) send({ method: "ui/notifications/tool-result", params: signedOpeningResult });
+    await until(() => find("#plan-title")?.textContent === plan.title, "Signed opening result did not display");
+    const otherChat = { ...plan, planId: crypto.randomUUID(), title: "Other chat's plan" };
+    activePlan = otherChat;
+    catalog = [otherChat];
+    grantedPlan = { ...plan, title: "Updated by a signed read", revision: plan.revision + 1 };
+    const firstRead = held;
+    held = undefined;
+    answer(firstRead);
+    await until(() => find("#plan-title")?.textContent === grantedPlan.title, "The granted read did not refresh the original plan");
+    assert(!find(".notice"), "The signed refresh left the panel in error");
+    button("Settings").click();
+    await until(() => find(".advanced summary"), "Signed refresh diagnostics were not available");
+    find(".advanced summary").click();
+    assert(find(".signed-refresh")?.textContent === "Signed refresh succeeded.", "Successful signed refresh was not reported");
+    assert(!find(".advanced").textContent.includes(syntheticReadGrant), "Diagnostics exposed the signed reference");
+    button("Back to plan").click();
+    await until(() => button("Refresh"), "The plan view did not reopen");
+
+    grantedPlan = undefined;
+    outcome = "missing";
+    button("Refresh").click();
+    await until(() => find(".notice")?.textContent.includes("Could not refresh this plan"), "The failed signed refresh was not announced");
+    button("Settings").click();
+    await until(() => find(".signed-refresh")?.textContent === "Signed refresh failed.", "Failed signed refresh was not reported");
+    widgetToolResult = undefined;
+    outcome = "snapshot";
+    activePlan = plan;
+    catalog = [plan];
+  }
   frame.src = "/panel-hosted";
   await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the signed read");
-  checks.push("Signed refresh skips a mismatched chat without widening the read");
+  checks.push("Signed refresh uses opening results from both host paths and reports outcomes without leaking the reference");
 
   find(".activity-toggle").click();
   await until(() => find(".activity-toggle").getAttribute("aria-expanded") === "false", "Description did not collapse");

@@ -1,6 +1,7 @@
 /** Presents display controls, manual recovery, and product information. */
 import type { FormEvent } from "react";
 import { preferenceOptions, type Preference, type Preferences } from "../hooks/use-panel-preferences.js";
+import type { SignedRefresh } from "../hooks/use-panel-session.js";
 
 /** Approved public product destinations. */
 const repositoryUrl = "https://github.com/whitepawn23/plan-tracker";
@@ -9,6 +10,12 @@ const aboutLinks = [
   { label: "Documentation", url: `${repositoryUrl}/blob/main/README.md`, icon: "book" },
   { label: "Benchmarks", url: `${repositoryUrl}/blob/main/BENCHMARKS.md`, icon: "chart" },
 ];
+const signedRefreshMessages: Record<SignedRefresh, string> = {
+  not_received: "No signed refresh reference received.",
+  received: "Signed refresh reference received.",
+  succeeded: "Signed refresh succeeded.",
+  failed: "Signed refresh failed.",
+};
 
 /** Data and actions supplied to settings by the panel composition. */
 export interface PanelSettingsProps {
@@ -26,6 +33,8 @@ export interface PanelSettingsProps {
   referenceError: string;
   /** Whether the session can send requests to the server. */
   ready: boolean;
+  /** Status of the signed refresh for the current plan. */
+  signedRefresh: SignedRefresh;
   /** Validates the form and requests the referenced plan. */
   onReferenceSubmit: (event: FormEvent<HTMLFormElement>) => void;
   /** Returns to automatically following the chat plan. */
@@ -38,7 +47,7 @@ export interface PanelSettingsProps {
 
 /** Renders basic and advanced options without owning session state. */
 export function PanelSettings({ preferences, onPreferenceChange, onReset, reference, onReferenceChange,
-  referenceError, ready, onReferenceSubmit, onUseChatLink, onOpenExternalLink, panelVersion }: PanelSettingsProps) {
+  referenceError, ready, signedRefresh, onReferenceSubmit, onUseChatLink, onOpenExternalLink, panelVersion }: PanelSettingsProps) {
   /** Builds an accessible switch for the given preference. */
   function preferenceSwitch({ key, label }: typeof preferenceOptions[number]) {
     return <label className="switch-row" key={key}>
@@ -57,6 +66,7 @@ export function PanelSettings({ preferences, onPreferenceChange, onReset, refere
     <details className="advanced">
       <summary>Advanced diagnostics</summary>
       {preferenceOptions.filter((option) => "advanced" in option).map(preferenceSwitch)}
+      <p className="signed-refresh" role="status">{signedRefreshMessages[signedRefresh]}</p>
       <form onSubmit={onReferenceSubmit}>
         <label htmlFor="plan-reference">Load by ID</label>
         <div className="form-row">

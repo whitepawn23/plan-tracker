@@ -66,6 +66,8 @@ const INVALID_PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
  * `bridge_unavailable` identifies a terminal instance that must be reopened.
  */
 export type Problem = "bridge" | "bridge_unavailable" | "server" | "contract" | "missing" | "refresh_context" | "unexpected";
+/** Diagnostic status of the opening grant, without disclosing its contents. */
+export type SignedRefresh = "not_received" | "received" | "succeeded" | "failed";
 /** Local measurement of approximate wait until a revision renders. */
 export type PanelReading = {
   /** Revision of the displayed snapshot. */
@@ -91,9 +93,11 @@ type SessionView = {
   manualBusy: boolean;
   /** Current bridge availability. */
   ready: boolean;
+  /** Whether the panel has received and used a signed read grant. */
+  signedRefresh: SignedRefresh;
 };
 /** Initial state published before connecting to the host. */
-const initialView: SessionView = { result: { status: "pending" }, manualBusy: false, ready: false };
+const initialView: SessionView = { result: { status: "pending" }, manualBusy: false, ready: false, signedRefresh: "not_received" };
 /** Actions owned by the active session and exposed to the panel. */
 type Commands = {
   /** Requests a manual refresh. */
@@ -161,6 +165,8 @@ export interface PanelSession {
   manualBusy: boolean;
   /** Indicates that the MCP Apps bridge connected. */
   ready: boolean;
+  /** Whether the panel has received and used a signed read grant. */
+  signedRefresh: SignedRefresh;
   /** Up to ten local revision-to-render measurements. */
   readings: PanelReading[];
   /** Requests an immediate manual read or one as soon as connected. */
@@ -285,6 +291,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       const { result: previous } = current;
       const snapshot = previous.status === "snapshot" ? previous.plan : undefined;
       const request = selectionRequest;
+      let usedGrant = false;
       try {
         let response = await app.callServerTool({
           name: "plan_get",
@@ -303,8 +310,8 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
             || (grant && (parsed.data.result.status === "no_active"
               || (parsed.data.result.status === "snapshot" && parsed.data.result.plan.planId !== grant.planId))
               && !parsed.data.navigation?.plans.some(({ planId }) => planId === grant.planId)));
-        const usedGrant = Boolean(grant && unavailable);
         if (grant && unavailable) {
+          usedGrant = true;
           requestedId = grant.planId;
           response = await app.callServerTool({ name: "plan_get", arguments: {
             view: "panel", planId: grant.planId, panelReadGrant: grant.signature,
@@ -312,6 +319,11 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           } }, { timeout: MCP_REQUEST_TIMEOUT_MS });
           if (closed || request !== selectionRequest) return;
           parsed = lookupOutput.safeParse(response.structuredContent);
+          const grantedResult = parsed.success ? parsed.data.result : undefined;
+          const matchingSnapshot = grantedResult?.status === "snapshot" && grantedResult.plan.planId === grant.planId;
+          const matchingRevision = grantedResult?.status === "unchanged" && grantedResult.planId === grant.planId
+            && snapshot?.planId === grant.planId && snapshot.revision === grantedResult.revision;
+          publish({ signedRefresh: !response.isError && (matchingSnapshot || matchingRevision) ? "succeeded" : "failed" });
         }
         if (response.isError) {
           const code = response.structuredContent?.code;
@@ -346,6 +358,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           if (result.status !== "unbound" && !usedGrant) openingResult = "finished";
           if (result.status === "no_active" || (result.status === "snapshot" && result.plan.planId !== openingGrant?.planId)) {
             openingGrant = undefined;
+            publish({ signedRefresh: "not_received" });
           }
           if (result.status !== "unchanged") show(result);
           if (current.navigation?.selectionRevision !== navigation?.selectionRevision) publish({ navigation });
@@ -353,6 +366,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
         }
       } catch (error) {
         if (closed || request !== selectionRequest) return;
+        if (usedGrant) publish({ signedRefresh: "failed" });
         const failure = requestProblem(error);
         if (failure === "bridge") {
           connected = false;
@@ -418,17 +432,20 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     function changeSelection(id: string | undefined, source: "manual" | "catalog" | "tool") {
       if (closed || isTransportUnavailable()) return;
       const byReference = source === "manual" && Boolean(id);
+      const discardsOpeningGrant = source !== "tool" && openingGrant !== undefined;
       if (source !== "tool") {
         openingResult = "finished";
         openingGrant = undefined;
+        publish({ signedRefresh: "not_received" });
       }
-      if (id !== explicitId || byReference !== manualReference) {
+      if (id !== explicitId || byReference !== manualReference || discardsOpeningGrant) {
         selectionRequest += 1;
         consecutiveFailures = 0;
         publish({ problem: undefined });
         if (current.result.status !== "snapshot" || id !== current.result.plan.planId) {
           if (openingResult === "displayed") openingResult = "waiting";
           openingGrant = undefined;
+          publish({ signedRefresh: "not_received" });
           show({ status: "pending" });
         }
       }
@@ -470,7 +487,10 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       if (openingResult === "displayed" && (current.result.status !== "snapshot"
         || current.result.plan.planId !== result.plan.planId)) return;
       const grant = panelReadGrant.safeParse(grantValue);
-      if (grant.success) openingGrant = { planId: result.plan.planId, signature: grant.data };
+      if (grant.success && openingGrant?.signature !== grant.data) {
+        openingGrant = { planId: result.plan.planId, signature: grant.data };
+        publish({ signedRefresh: "received" });
+      }
       if (openingResult === "displayed") return;
 
       const contextUnavailable = current.problem === "missing" || current.result.status === "unbound";
@@ -485,10 +505,12 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     function readOpeningGlobals() {
       const bridge = (window as Window & { openai?: {
         toolOutput?: unknown;
-        toolResponseMetadata?: { mcp_tool_result?: { isError?: boolean; _meta?: { panelReadGrant?: unknown } } };
+        toolResponseMetadata?: { mcp_tool_result?: {
+          isError?: boolean; structuredContent?: unknown; _meta?: { panelReadGrant?: unknown };
+        } };
       } }).openai;
       const envelope = bridge?.toolResponseMetadata?.mcp_tool_result;
-      if (!envelope?.isError) acceptOpeningResult(bridge?.toolOutput, envelope?._meta?.panelReadGrant);
+      if (!envelope?.isError) acceptOpeningResult(envelope?.structuredContent ?? bridge?.toolOutput, envelope?._meta?.panelReadGrant);
     }
     /** Closes the SDK transport only if it was created. */
     async function closeTransport(): Promise<void> {
