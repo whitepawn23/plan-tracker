@@ -9,6 +9,7 @@ const problemMessages: Record<Problem, string> = {
   server: "Could not communicate with the MCP server. Select Refresh to retry.",
   contract: "The server request or response is incompatible with the panel contract.",
   missing: "The plan was not found. Check its reference or follow the chat link.",
+  refresh_context: "Could not refresh this plan from the current chat.",
   unexpected: "An unexpected error occurred while reading the plan. Select Refresh to retry.",
 };
 

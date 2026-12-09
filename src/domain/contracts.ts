@@ -25,6 +25,8 @@ const activityDetails = { title, description: activityDescription.optional() };
 const newActivityDetails = { title, description: activityDescription };
 /** Validator for a stable plan UUID. */
 export const planId = z.uuid();
+/** Opaque signature provided to an already opened Work panel. */
+export const panelReadGrant = z.string().regex(/^\d{1,15}\.[a-f0-9]{64}$/u);
 /** Internal UUID validator for activities and relationships. */
 const activityId = z.uuid();
 /** Idempotency key for a write operation. */
@@ -73,9 +75,10 @@ export const createInput = z.strictObject({
 export const getInput = z.strictObject({
   planId: planId.optional().describe("Omit to resolve the plan associated with the current conversation."),
   knownRevision: revision.optional(),
-  view: z.literal("panel").optional().describe("Reserved for the panel's correlation probe."),
+  view: z.literal("panel").optional().describe("Reserved for reads from the plan panel."),
   includePlans: z.boolean().optional().describe("Include conversation navigation for the panel."),
   manualReference: z.boolean().optional().describe("Advanced panel recovery by reference, available only in ChatGPT Work."),
+  panelReadGrant: panelReadGrant.optional().describe("Private read grant returned to the Work panel when it opens."),
 });
 
 /** Builds the change-batch schema for creation or update. */

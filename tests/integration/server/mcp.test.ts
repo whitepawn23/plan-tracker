@@ -33,7 +33,7 @@ async function connect(protocolVersion: string) {
 }
 
 before(async () => {
-  server = await startHttpServer(html, { workPort: 0, log: (line) => logs.push(line) });
+  server = await startHttpServer(html, { workPort: 0, codexPort: 0, log: (line) => logs.push(line) });
   endpoint = server.workUrl;
   client = await connect("2026-07-28");
 });
@@ -192,6 +192,46 @@ test("rejects invalid input and unexpected HTTP origins", async () => {
     }).on("error", reject).end();
   });
   assert.equal(wrongHost, 403);
+});
+
+test("refreshes a Work panel across missing or mismatched session metadata using its opening grant", async () => {
+  const openingContext = { "openai/session": "synthetic-panel-opening" };
+  const otherContext = { "openai/session": "synthetic-other-panel" };
+  const openedPlan = planSchema.parse((await call("plan_create", makePlan("Panel opening"), openingContext)).structuredContent?.plan);
+  const otherPlan = planSchema.parse((await call("plan_create", makePlan("Other panel"), otherContext)).structuredContent?.plan);
+  const opened = await call("plan_panel", {}, openingContext);
+  const grant = opened._meta?.panelReadGrant;
+  assert.equal(typeof grant, "string");
+  assert.ok(!JSON.stringify(opened.structuredContent).includes(String(grant)));
+  assert.equal((await call("plan_panel", { planId: openedPlan.planId }, otherContext)).isError, true);
+  assert.equal((await call("plan_panel", {}))._meta?.panelReadGrant, undefined);
+
+  const args = { view: "panel", planId: openedPlan.planId, panelReadGrant: grant, includePlans: true };
+  for (const metadata of [undefined, otherContext]) {
+    assert.deepEqual((await call("plan_get", args, metadata)).structuredContent,
+      { result: { status: "snapshot", plan: openedPlan } });
+  }
+  assert.deepEqual((await call("plan_get", { ...args, knownRevision: 1 })).structuredContent,
+    { result: { status: "unchanged", planId: openedPlan.planId, revision: 1 } });
+  const updated = await call("plan_update", {
+    planId: openedPlan.planId, operationId: randomUUID(), expectedRevision: 1,
+    changes: [{ type: "set_status", activityId: openedPlan.activities[0].activityId, status: "in_progress" }],
+  }, openingContext);
+  const updatedPlan = planSchema.parse(updated.structuredContent?.plan);
+  assert.equal(updatedPlan.revision, 2);
+  assert.deepEqual((await call("plan_get", { ...args, knownRevision: 1 }, otherContext)).structuredContent,
+    { result: { status: "snapshot", plan: updatedPlan } });
+  assert.equal((await call("plan_get", { ...args, planId: otherPlan.planId }, otherContext)).structuredContent?.code, "plan_not_found");
+  assert.equal((await call("plan_get", { ...args, panelReadGrant: `1.${"0".repeat(64)}` })).structuredContent?.code, "plan_not_found");
+  assert.equal((await call("plan_get", { ...args, view: undefined })).structuredContent?.code, "invalid_plan");
+  assert.equal((await call("plan_get", { ...args, manualReference: true })).structuredContent?.code, "invalid_plan");
+  assert.ok(server?.codexUrl);
+  const codex = new Client({ name: "panel-grant-codex-isolation", version: "1.0.0" });
+  clients.push(codex);
+  await codex.connect(new StreamableHTTPClientTransport(server.codexUrl));
+  const rejected = await codex.callTool({ name: "plan_get", arguments: args, _meta: { threadId: "synthetic-thread" } });
+  assert.deepEqual(rejected.structuredContent, { code: "invalid_plan" });
+  assert.ok(!logs.some((line) => line.includes(String(grant))));
 });
 
 test("selects and pages independent plans with guarded switches and scoped history", async () => {

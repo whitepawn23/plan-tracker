@@ -9,6 +9,7 @@ import { PlanError } from "../domain/plan-error.js";
 import { PlanErrorCode } from "../domain/plan-error.js";
 import { PlanStore } from "../domain/plan-store.js";
 import { allowsWorkManualReference, resolveContext, type McpEntry } from "./context.js";
+import { issuePanelReadGrant, verifyPanelReadGrant } from "./panel-read-grant.js";
 import { createWriteRetry, type WriteRetry } from "./write-retry.js";
 
 /** Adapts domain contracts to MCP tools, resources, and protocol errors. */
@@ -123,19 +124,30 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
     }, true));
 
     /** Shares plan reading between get and panel while preserving access checks. */
-    function read(selector: z.infer<typeof getInput>, context?: string) {
+    function read(selector: z.infer<typeof getInput>, context?: string, openingPanel = false) {
       if (entry === "codex" && selector.manualReference) {
         throw new PlanError(PlanErrorCode.ManualReferenceUnsupported, "Manual reference lookup is unavailable in Codex.");
       }
       const panel = selector.view === "panel";
-      const output = store.lookup(selector.planId, context, selector.knownRevision,
-        panel && selector.includePlans, panel && selector.manualReference ? allowsWorkManualReference : undefined);
+      const { planId, panelReadGrant } = selector;
+      if (panelReadGrant && (entry !== "work" || !panel || !planId || selector.manualReference)) {
+        throw new PlanError(PlanErrorCode.InvalidPlan, "A panel read grant requires an explicit Work panel lookup.");
+      }
+      const output = panelReadGrant && planId
+        ? store.lookup(planId, undefined, selector.knownRevision, false, (owner) =>
+          owner !== undefined && allowsWorkManualReference(owner) && verifyPanelReadGrant(secret, planId, owner, panelReadGrant))
+        : store.lookup(planId, context, selector.knownRevision,
+          panel && selector.includePlans, panel && selector.manualReference ? allowsWorkManualReference : undefined);
       const { result } = output;
       const revision = result.status === "snapshot" ? result.plan.revision
         : result.status === "unchanged" ? result.revision : undefined;
-      return { response: success(output, revision === undefined
+      const response = success(output, revision === undefined
         ? result.status === "no_active" ? "This conversation has plans but no active plan." : "No plan is associated."
-        : `Plan revision ${revision}.`), outcome: result.status, revision };
+        : `Plan revision ${revision}.`);
+      if (openingPanel && entry === "work" && context && result.status === "snapshot") {
+        response._meta = { panelReadGrant: issuePanelReadGrant(secret, result.plan.planId, context) };
+      }
+      return { response, outcome: result.status, revision };
     }
 
     server.registerTool("plan_get", {
@@ -179,7 +191,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
       inputSchema: panelInput, outputSchema: lookupOutput, annotations: readOnly,
       _meta: { ui: { resourceUri: panelUri, visibility: ["model", "app"] }, "openai/ui": panelMetadata },
     }, (input, ctx) => run("plan_panel", "entrypoint-or-inline", ctx.mcpReq._meta,
-      (context) => read(input, context)));
+      (context) => read(input, context, true)));
 
     return server;
   };

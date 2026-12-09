@@ -22,6 +22,10 @@ const button = (label) => [...panel().querySelectorAll("button")]
   .find((item) => (item.getAttribute("aria-label") ?? item.textContent.trim()) === label);
 /** Waits without blocking the simulated browser event loop. */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Lets pending native frame callbacks run before the test freezes new requests. */
+const settleFrames = () => new Promise((resolve) => {
+  frame.contentWindow.requestAnimationFrame(() => frame.contentWindow.requestAnimationFrame(resolve));
+});
 /** Polling interval that models the cadence configured by the panel. */
 const interval = 3500;
 /** Fixed UUIDs for synthetic data and reproducible results. */
@@ -85,6 +89,8 @@ let contractError;
 let activePlan = plan;
 let catalog = [plan];
 let selectionRevision = 1;
+let grantedPlan;
+const syntheticReadGrant = `9999999999999.${"a".repeat(64)}`;
 let widgetInstance = "first-chat";
 const widgetStates = new Map();
 window.createWidgetBridge = () => {
@@ -201,6 +207,14 @@ function result(request, result) {
 }
 /** Models MCP results and errors configured by each UI scenario. */
 function answer(request) {
+  if (grantedPlan && request.params.arguments.panelReadGrant === syntheticReadGrant) {
+    const { planId, knownRevision, includePlans, manualReference } = request.params.arguments;
+    assert(planId === grantedPlan.planId && !includePlans && !manualReference, "Grant read exceeded the opened plan");
+    result(request, knownRevision === grantedPlan.revision
+      ? { status: "unchanged", planId, revision: knownRevision }
+      : { status: "snapshot", plan: grantedPlan });
+    return;
+  }
   switch (outcome) {
     case "storage_busy":
       value(request, { isError: true, content: [], structuredContent: { code: "storage_busy" } });
@@ -284,6 +298,82 @@ async function run() {
   assert(!find(".plan-picker"), "The selector reserved space with one plan");
   assert(!find(".subactivity-progress, .subactivity-toggle"), "A flat plan gained hierarchy controls");
   checks.push("MCP Apps bridge failure and manual recovery");
+
+  for (const failure of ["missing", "unbound"]) {
+    holdNext = true;
+    frame.src = "/panel";
+    await until(() => held, "Initial read was not held for the tool result");
+    const initial = held;
+    const sendToolResult = (snapshot) => send({ method: "ui/notifications/tool-result", params: {
+      content: [], structuredContent: { result: { status: "snapshot", plan: snapshot } },
+    } });
+
+    if (failure === "missing") {
+      send({ method: "ui/notifications/tool-input", params: { arguments: { planId: id } } });
+      // Complete the obsolete automatic read so the explicit lookup can start.
+      holdNext = true;
+      held = undefined;
+      answer(initial);
+      await until(() => held?.params.arguments.planId === id, "Tool input did not select the plan");
+      sendToolResult({ ...plan, planId: crypto.randomUUID() });
+    } else {
+      outcome = failure;
+      held = undefined;
+      answer(initial);
+      await until(() => find(".empty")?.textContent.includes("No plan is associated"), "Unbound read did not complete");
+    }
+    sendToolResult({});
+    sendToolResult(plan);
+    await until(() => find("#plan-title")?.textContent === plan.title, "The authorized tool result did not display");
+
+    outcome = failure;
+    const read = held;
+    held = undefined;
+    if (read) answer(read);
+    await until(() => find(".notice")?.textContent.includes("Could not refresh this plan"), "Context failure was not announced");
+    assert(find("#plan-title")?.textContent === plan.title, "Context failure cleared the authorized plan");
+    assert(!calls.at(-1).manualReference, "Automatic lookup used manual reference access");
+
+    const refreshed = { ...plan, title: "Updated synthetic audit", revision: plan.revision + 1 };
+    activePlan = refreshed;
+    catalog = [refreshed];
+    outcome = "snapshot";
+    if (failure === "missing") button("Refresh").click();
+    await until(() => find("#plan-title")?.textContent === refreshed.title && !find(".notice"),
+      "Ordinary refresh did not recover", interval + 2000);
+    sendToolResult(plan);
+    await sleep(50);
+    assert(find("#plan-title")?.textContent === refreshed.title, "A late tool result replaced a fresh read");
+    activePlan = plan;
+    catalog = [plan];
+  }
+  frame.src = "/panel-hosted";
+  await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after startup checks");
+  checks.push("Authorized initial plan, failed context refresh, and recovery without manual reference access");
+
+  holdNext = true;
+  frame.src = "/panel";
+  await until(() => held, "Initial read was not held for the signed opening result");
+  send({ method: "ui/notifications/tool-result", params: {
+    content: [], structuredContent: { result: { status: "snapshot", plan } },
+    _meta: { panelReadGrant: syntheticReadGrant },
+  } });
+  await until(() => find("#plan-title")?.textContent === plan.title, "Signed opening result did not display");
+  const otherChat = { ...plan, planId: crypto.randomUUID(), title: "Other chat's plan" };
+  activePlan = otherChat;
+  catalog = [otherChat];
+  grantedPlan = { ...plan, title: "Updated by a signed read", revision: plan.revision + 1 };
+  const firstRead = held;
+  held = undefined;
+  answer(firstRead);
+  await until(() => find("#plan-title")?.textContent === grantedPlan.title, "The granted read did not refresh the original plan");
+  assert(!find(".notice"), "The signed refresh left the panel in error");
+  grantedPlan = undefined;
+  activePlan = plan;
+  catalog = [plan];
+  frame.src = "/panel-hosted";
+  await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the signed read");
+  checks.push("Signed refresh skips a mismatched chat without widening the read");
 
   find(".activity-toggle").click();
   await until(() => find(".activity-toggle").getAttribute("aria-expanded") === "false", "Description did not collapse");
@@ -938,6 +1028,7 @@ async function run() {
   assert(sizes.length === sizeCount, "Unchanged dimensions were announced again");
   checks.push("Reconnections without duplicate observers/listeners and deduplicated size notifications");
 
+  await settleFrames();
   resources.freezeFrames = true;
   resources.notifySize();
   resources.notifySize();
@@ -1018,6 +1109,7 @@ async function run() {
   await until(() => !find(".settings"), "Plan did not reopen before reconnecting");
   const connectedAt = initializeCalls;
   for (let cycle = 1; cycle <= 3; cycle += 1) {
+    await settleFrames();
     const beforeLoss = calls.length;
     const beforeCancel = resources.cancelled;
     resources.freezeFrames = true;
@@ -1082,6 +1174,7 @@ async function run() {
 
   /** Verifies that a close failure ends the instance without further requests. */
   async function assertTerminalCloseFailure(mode, expectedSdkListeners, label) {
+    await settleFrames();
     const callsBefore = calls.length;
     const handshakesBefore = initializeCalls;
     const closesBefore = closeAttempts;

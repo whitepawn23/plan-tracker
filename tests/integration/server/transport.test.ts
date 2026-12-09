@@ -125,7 +125,13 @@ test("restarts the production entry point with both loopback listeners and drain
     assert.notDeepEqual(snapshots[0], snapshots[1]);
   });
   const incomplete = connect(work.port, "127.0.0.1");
-  const disconnected = once(incomplete, "close");
+  const disconnected = new Promise<void>((resolve, reject) => {
+    incomplete.once("close", () => resolve());
+    incomplete.once("error", (error: NodeJS.ErrnoException) => {
+      // Closing an incomplete request at the shutdown deadline can reset the socket on Windows.
+      if (error.code !== "ECONNRESET") reject(error);
+    });
+  });
   await once(incomplete, "connect");
   incomplete.write("POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\n{");
   await Promise.all([first.close(), disconnected]);

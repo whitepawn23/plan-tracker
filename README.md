@@ -249,6 +249,8 @@ Copy the [tracking skill](plugin/skills/track-agent-execution/SKILL.md) to `.age
 
 Use **Refresh** to reread the plan. The bottom of **Settings** shows the panel version and links to the project documentation.
 
+In ChatGPT Work, a panel opened with an authorized plan can refresh that plan even when the host's follow-up call loses the chat context. If the opening itself had no plan, ask in the chat to open the active plan. If the panel shows a different runtime version than the deployment, reopen it from the updated app connection.
+
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries, MCP contracts, context isolation, and persistence behavior.

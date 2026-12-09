@@ -1,7 +1,7 @@
 /** Coordinates MCP Apps connection, read selection, polling, and panel shutdown. */
 import { App, type McpUiTheme } from "@modelcontextprotocol/ext-apps";
 import { useEffect, useRef, useState } from "react";
-import { lookupOutput, planId, type LookupOutput, type Plan } from "../../domain/contracts.js";
+import { lookupOutput, panelReadGrant, planId, type LookupOutput, type Plan } from "../../domain/contracts.js";
 import { PlanErrorCode } from "../../domain/plan-error.js";
 
 /** Version injected into MCP Apps application configuration. */
@@ -65,7 +65,7 @@ const INVALID_PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
  * Visible categories without private host details. `bridge` allows manual retry;
  * `bridge_unavailable` identifies a terminal instance that must be reopened.
  */
-export type Problem = "bridge" | "bridge_unavailable" | "server" | "contract" | "missing" | "unexpected";
+export type Problem = "bridge" | "bridge_unavailable" | "server" | "contract" | "missing" | "refresh_context" | "unexpected";
 /** Local measurement of approximate wait until a revision renders. */
 export type PanelReading = {
   /** Revision of the displayed snapshot. */
@@ -202,6 +202,8 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     let explicitId: string | undefined;
     let manualReference = false;
     let selectionRequest = 0;
+    let openingResult: "waiting" | "displayed" | "finished" = "waiting";
+    let openingGrant: { planId: string; signature: string } | undefined;
     let current = initialView;
     let pendingRefresh: "manual" | "automatic" | undefined;
     let consecutiveFailures = 0;
@@ -226,7 +228,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     }
 
     /** Resets the interval after a valid response and preserves the no-plan state. */
-    function reportResult(outcome?: "missing") {
+    function reportResult(outcome?: "missing" | "refresh_context") {
       consecutiveFailures = 0;
       retryDelay = INITIAL_POLL_INTERVAL_MS;
       publish({ problem: outcome });
@@ -244,10 +246,12 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       pendingRefresh = undefined;
       window.clearTimeout(timer);
       timer = undefined;
+      app.ontoolresult = undefined;
       stopObservingSize();
       cancelReading.current?.();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("openai:set_globals", readOpeningGlobals);
       publish({ ready: false, manualBusy: false, problem: "bridge_unavailable" });
     }
 
@@ -277,12 +281,12 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       inFlight = true;
       const manual = pendingRefresh === "manual";
       pendingRefresh = undefined;
-      const requestedId = explicitId;
+      let requestedId = explicitId;
       const { result: previous } = current;
       const snapshot = previous.status === "snapshot" ? previous.plan : undefined;
       const request = selectionRequest;
       try {
-        const response = await app.callServerTool({
+        let response = await app.callServerTool({
           name: "plan_get",
           arguments: {
             view: "panel",
@@ -292,6 +296,23 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           },
         }, { timeout: MCP_REQUEST_TIMEOUT_MS });
         if (closed || request !== selectionRequest) return;
+        let parsed = lookupOutput.safeParse(response.structuredContent);
+        const grant = openingGrant;
+        const unavailable = response.isError ? response.structuredContent?.code === PlanErrorCode.PlanNotFound
+          : parsed.success && (parsed.data.result.status === "unbound"
+            || (grant && (parsed.data.result.status === "no_active"
+              || (parsed.data.result.status === "snapshot" && parsed.data.result.plan.planId !== grant.planId))
+              && !parsed.data.navigation?.plans.some(({ planId }) => planId === grant.planId)));
+        const usedGrant = Boolean(grant && unavailable);
+        if (grant && unavailable) {
+          requestedId = grant.planId;
+          response = await app.callServerTool({ name: "plan_get", arguments: {
+            view: "panel", planId: grant.planId, panelReadGrant: grant.signature,
+            ...(snapshot?.planId === grant.planId && { knownRevision: snapshot.revision }),
+          } }, { timeout: MCP_REQUEST_TIMEOUT_MS });
+          if (closed || request !== selectionRequest) return;
+          parsed = lookupOutput.safeParse(response.structuredContent);
+        }
         if (response.isError) {
           const code = response.structuredContent?.code;
           if (code !== PlanErrorCode.PlanNotFound) {
@@ -299,10 +320,12 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
               : code === PlanErrorCode.StorageBusy ? "server" : "unexpected", manual);
             return;
           }
-          show({ status: "pending" });
-          reportResult("missing");
+          if (openingResult === "displayed") reportResult("refresh_context");
+          else {
+            show({ status: "pending" });
+            reportResult("missing");
+          }
         } else {
-          const parsed = lookupOutput.safeParse(response.structuredContent);
           if (!parsed.success) {
             reportFailure("contract", manual);
             return;
@@ -315,6 +338,14 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           if (result.status === "snapshot" && requestedId && result.plan.planId !== requestedId) {
             reportFailure("contract", manual);
             return;
+          }
+          if (result.status === "unbound" && openingResult === "displayed") {
+            reportResult("refresh_context");
+            return;
+          }
+          if (result.status !== "unbound" && !usedGrant) openingResult = "finished";
+          if (result.status === "no_active" || (result.status === "snapshot" && result.plan.planId !== openingGrant?.planId)) {
+            openingGrant = undefined;
           }
           if (result.status !== "unchanged") show(result);
           if (current.navigation?.selectionRevision !== navigation?.selectionRevision) publish({ navigation });
@@ -359,6 +390,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       if (closed) return;
       closed = true;
       commands.current = undefined;
+      app.ontoolresult = undefined;
       connected = false;
       pendingRefresh = undefined;
       window.clearTimeout(timer);
@@ -366,6 +398,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       cancelReading.current?.();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("openai:set_globals", readOpeningGlobals);
     }
 
     /** Queues a manual or automatic read and connects if needed. */
@@ -382,23 +415,32 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     }
 
     /** Advances the selection token to invalidate late responses from the previous target. */
-    function changeSelection(id: string | undefined, byReference: boolean, manual: boolean) {
+    function changeSelection(id: string | undefined, source: "manual" | "catalog" | "tool") {
       if (closed || isTransportUnavailable()) return;
+      const byReference = source === "manual" && Boolean(id);
+      if (source !== "tool") {
+        openingResult = "finished";
+        openingGrant = undefined;
+      }
       if (id !== explicitId || byReference !== manualReference) {
         selectionRequest += 1;
         consecutiveFailures = 0;
         publish({ problem: undefined });
-        if (current.result.status !== "snapshot" || id !== current.result.plan.planId) show({ status: "pending" });
+        if (current.result.status !== "snapshot" || id !== current.result.plan.planId) {
+          if (openingResult === "displayed") openingResult = "waiting";
+          openingGrant = undefined;
+          show({ status: "pending" });
+        }
       }
       explicitId = id;
       manualReference = byReference;
       publish({ selectedId: id });
-      requestRefresh(manual);
+      requestRefresh(source === "manual");
     }
     commands.current = {
       refresh: () => requestRefresh(true),
-      loadReference: (id) => changeSelection(id, Boolean(id), true),
-      selectPlan: (id) => changeSelection(id, false, false),
+      loadReference: (id) => changeSelection(id, "manual"),
+      selectPlan: (id) => changeSelection(id, "catalog"),
       openExternalLink: (url) => {
         if (closed || !connected || !app.getHostCapabilities()?.openLinks) return false;
         // Preserve the host decision if opening is rejected. The href remains available to copy.
@@ -415,9 +457,39 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       const id = planId.safeParse(args?.planId);
       if (id.success) {
         onToolReference(id.data);
-        changeSelection(id.data, false, false);
+        changeSelection(id.data, "tool");
       }
     };
+    /** Uses the host-delivered opening snapshot until an ordinary read confirms the selection. */
+    function acceptOpeningResult(structuredContent: unknown, grantValue: unknown) {
+      if (closed || isTransportUnavailable() || openingResult === "finished") return;
+      const parsed = lookupOutput.safeParse(structuredContent);
+      if (!parsed.success || parsed.data.result.status !== "snapshot") return;
+      const { result } = parsed.data;
+      if (explicitId && result.plan.planId !== explicitId) return;
+      if (openingResult === "displayed" && (current.result.status !== "snapshot"
+        || current.result.plan.planId !== result.plan.planId)) return;
+      const grant = panelReadGrant.safeParse(grantValue);
+      if (grant.success) openingGrant = { planId: result.plan.planId, signature: grant.data };
+      if (openingResult === "displayed") return;
+
+      const contextUnavailable = current.problem === "missing" || current.result.status === "unbound";
+      openingResult = "displayed";
+      show(result);
+      if (contextUnavailable) reportResult("refresh_context");
+    }
+    app.ontoolresult = ({ isError, structuredContent, _meta }) => {
+      if (!isError) acceptOpeningResult(structuredContent, _meta?.panelReadGrant);
+    };
+    /** Recovers an opening result made available through ChatGPT's widget globals. */
+    function readOpeningGlobals() {
+      const bridge = (window as Window & { openai?: {
+        toolOutput?: unknown;
+        toolResponseMetadata?: { mcp_tool_result?: { isError?: boolean; _meta?: { panelReadGrant?: unknown } } };
+      } }).openai;
+      const envelope = bridge?.toolResponseMetadata?.mcp_tool_result;
+      if (!envelope?.isError) acceptOpeningResult(bridge?.toolOutput, envelope?._meta?.panelReadGrant);
+    }
     /** Closes the SDK transport only if it was created. */
     async function closeTransport(): Promise<void> {
       if (isTransportUnavailable()) return;
@@ -447,6 +519,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("openai:set_globals", readOpeningGlobals);
     /** Disconnects the observer and cancels a pending measurement frame. */
     function stopObservingSize() {
       sizeObserver?.disconnect();
@@ -517,6 +590,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       }
     }
 
+    readOpeningGlobals();
     void connect();
     /** Stops listeners, timers, and observation before releasing transport. */
     return () => {
