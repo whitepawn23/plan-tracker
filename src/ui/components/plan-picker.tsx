@@ -41,11 +41,11 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
     trigger.current?.focus();
   }
 
-  /** Presents the title, description, and active-plan marker. */
-  function details(option: NavigationPlan) {
+  /** Shows descriptions in the option list, where they help distinguish plans. */
+  function details(option: NavigationPlan, includeDescription = false) {
     return <span className="picker-details">
       <span className="picker-title">{option.title}</span>
-      {option.description && <span className="picker-description">{option.description}</span>}
+      {includeDescription && option.description && <span className="picker-description">{option.description}</span>}
       {option.active && <span className="picker-active">Active</span>}
     </span>;
   }
@@ -93,7 +93,7 @@ export function PlanPicker({ options, selected, onSelect }: PlanPickerProps) {
             event.preventDefault();
             event.currentTarget.click();
           }
-        }}>{details(option)}</div>)}
+        }}>{details(option, true)}</div>)}
     </div>}
     {selected && !selected.active && <p>Viewing a previous plan</p>}
   </div>;

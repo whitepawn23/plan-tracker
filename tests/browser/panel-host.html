@@ -899,8 +899,9 @@ async function run() {
     "Polling did not detect the second plan or follow the new active plan", interval + 2000);
   const selector = find("#conversation-plans");
   assert(find("#conversation-plans-label").textContent === "Plans in this conversation (2)"
+    && selector.querySelector(".picker-title").textContent === second.title
     && selector.querySelector(".picker-active").textContent === "Active"
-    && selector.querySelector(".picker-description").textContent === second.description, "Active plan or accessible label missing");
+    && !selector.querySelector(".picker-description"), "Closed selector must show the active plan without repeating its description");
   const description = find("#plan-title + .plan-description");
   assert(description.textContent === second.description && description.scrollHeight > description.clientHeight
     && frame.contentWindow.getComputedStyle(description).webkitLineClamp === "2",
