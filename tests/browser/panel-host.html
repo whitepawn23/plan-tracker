@@ -357,12 +357,18 @@ async function run() {
     content: [], structuredContent: { result: { status: "snapshot", plan } },
     _meta: { panelReadGrant: syntheticReadGrant },
   };
-  for (const useWidgetMetadata of [false, true]) {
+  for (const openingPath of ["notification", "widget", "structured-only"]) {
+    const useWidgetMetadata = openingPath === "widget";
     holdNext = true;
     widgetToolResult = useWidgetMetadata ? signedOpeningResult : undefined;
     frame.src = useWidgetMetadata ? "/panel-hosted" : "/panel";
     await until(() => held, "Initial read was not held for the signed opening result");
-    if (!useWidgetMetadata) send({ method: "ui/notifications/tool-result", params: signedOpeningResult });
+    if (!useWidgetMetadata) {
+      const result = openingPath === "structured-only" ? {
+        content: [], structuredContent: { ...signedOpeningResult.structuredContent, refreshReference: syntheticReadGrant },
+      } : signedOpeningResult;
+      send({ method: "ui/notifications/tool-result", params: result });
+    }
     await until(() => find("#plan-title")?.textContent === plan.title, "Signed opening result did not display");
     const otherChat = { ...plan, planId: crypto.randomUUID(), title: "Other chat's plan" };
     activePlan = otherChat;
@@ -394,7 +400,33 @@ async function run() {
   }
   frame.src = "/panel-hosted";
   await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the signed read");
-  checks.push("Signed refresh uses opening results from both host paths and reports outcomes without leaking the reference");
+  checks.push("Signed refresh works through both host paths and when only structured content survives; diagnostics conceal the reference");
+
+  const initialRefresh = { ...plan, title: "Plan from the first poll", revision: plan.revision + 1 };
+  activePlan = initialRefresh;
+  catalog = [initialRefresh];
+  frame.src = "/panel";
+  await until(() => find("#plan-title")?.textContent === initialRefresh.title, "Initial poll did not display the newer plan");
+  button("Settings").click();
+  await until(() => find(".advanced summary"), "Late grant diagnostics were not available");
+  find(".advanced summary").click();
+  send({ method: "ui/notifications/tool-result", params: signedOpeningResult });
+  await until(() => find(".signed-refresh")?.textContent.includes("received"), "Late opening grant was discarded after a successful poll");
+  button("Back to plan").click();
+  await until(() => button("Refresh"), "The plan view did not reopen after receiving its grant");
+  assert(find("#plan-title")?.textContent === initialRefresh.title, "Late opening result replaced a newer revision");
+  outcome = "missing";
+  grantedPlan = { ...initialRefresh, title: "Plan refreshed after a late grant", revision: initialRefresh.revision + 1 };
+  button("Refresh").click();
+  await until(() => find("#plan-title")?.textContent === grantedPlan.title, "Late opening grant did not refresh the plan");
+  assert(calls.at(-1).panelReadGrant === syntheticReadGrant && !calls.at(-1).manualReference, "Late refresh did not use the grant");
+  grantedPlan = undefined;
+  outcome = "snapshot";
+  activePlan = plan;
+  catalog = [plan];
+  frame.src = "/panel-hosted";
+  await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the late grant");
+  checks.push("A late opening grant preserves the newer revision and refreshes after context loss");
 
   find(".activity-toggle").click();
   await until(() => find(".activity-toggle").getAttribute("aria-expanded") === "false", "Description did not collapse");

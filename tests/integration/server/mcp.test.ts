@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { request } from "node:http";
 import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { listOutput, lookupOutput, planSchema, readOutput } from "../../../src/domain/contracts.js";
+import { listOutput, lookupOutput, panelOutput, planSchema, readOutput } from "../../../src/domain/contracts.js";
 import { startHttpServer } from "../../../src/server/http.js";
 import { createWriteRetry } from "../../../src/server/write-retry.js";
 import { RetryableSqliteContention } from "../../../src/storage/sqlite.js";
@@ -83,13 +83,15 @@ test("discovers seven tools, server instructions and the thread UI resource", as
     }
     const panel = tools.find(({ name }) => name === "plan_panel")!;
     assert.equal(panel.title, "Work plan panel");
-    const uri = "ui://agent-plan-tracker/v4/panel.html";
+    const uri = "ui://agent-plan-tracker/v5/panel.html";
     assert.deepEqual(panel._meta?.["openai/ui"], { entrypoints: [{ type: "thread" }] });
     assert.deepEqual(panel._meta?.ui, { resourceUri: uri, visibility: ["model", "app"] });
-    const resource = await connection.readResource({ uri });
-    assert.equal(resource.contents[0].mimeType, "text/html;profile=mcp-app");
-    assert.ok("text" in resource.contents[0]);
-    assert.equal(resource.contents[0].text, html);
+    for (const resourceUri of [uri, "ui://agent-plan-tracker/v4/panel.html"]) {
+      const resource = await connection.readResource({ uri: resourceUri });
+      assert.equal(resource.contents[0].mimeType, "text/html;profile=mcp-app");
+      assert.ok("text" in resource.contents[0]);
+      assert.equal(resource.contents[0].text, html);
+    }
     const bootstrap = await connection.callTool({ name: "plan_panel", arguments: {} });
     assert.deepEqual(bootstrap.structuredContent, { result: { status: "unbound" } });
   }
@@ -202,10 +204,15 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   const otherPlan = planSchema.parse((await call("plan_create", makePlan("Other panel"), otherContext)).structuredContent?.plan);
   const opened = await call("plan_panel", {}, openingContext);
   const grant = opened._meta?.panelReadGrant;
+  const reference = panelOutput.parse(opened.structuredContent).refreshReference;
   assert.equal(typeof grant, "string");
+  assert.equal(typeof reference, "string");
+  assert.notEqual(reference, grant);
   assert.ok(!JSON.stringify(opened.structuredContent).includes(String(grant)));
   assert.equal((await call("plan_panel", { planId: openedPlan.planId }, otherContext)).isError, true);
-  assert.equal((await call("plan_panel", {}))._meta?.panelReadGrant, undefined);
+  const unboundOpening = await call("plan_panel", {});
+  assert.equal(unboundOpening._meta?.panelReadGrant, undefined);
+  assert.equal(panelOutput.parse(unboundOpening.structuredContent).refreshReference, undefined);
 
   const args = { view: "panel", planId: openedPlan.planId, panelReadGrant: grant, includePlans: true };
   for (const metadata of [undefined, otherContext]) {
@@ -222,6 +229,10 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   assert.equal(updatedPlan.revision, 2);
   assert.deepEqual((await call("plan_get", { ...args, knownRevision: 1 }, otherContext)).structuredContent,
     { result: { status: "snapshot", plan: updatedPlan } });
+  const compatibilityArgs = { ...args, panelReadGrant: reference };
+  assert.deepEqual((await call("plan_get", { ...compatibilityArgs, knownRevision: 1 })).structuredContent,
+    { result: { status: "snapshot", plan: updatedPlan } });
+  assert.equal((await call("plan_get", { ...compatibilityArgs, planId: otherPlan.planId })).structuredContent?.code, "plan_not_found");
   assert.equal((await call("plan_get", { ...args, planId: otherPlan.planId }, otherContext)).structuredContent?.code, "plan_not_found");
   assert.equal((await call("plan_get", { ...args, panelReadGrant: `1.${"0".repeat(64)}` })).structuredContent?.code, "plan_not_found");
   assert.equal((await call("plan_get", { ...args, view: undefined })).structuredContent?.code, "invalid_plan");
@@ -240,7 +251,9 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   await codex.connect(new StreamableHTTPClientTransport(server.codexUrl));
   const rejected = await codex.callTool({ name: "plan_get", arguments: args, _meta: { threadId: "synthetic-thread" } });
   assert.deepEqual(rejected.structuredContent, { code: "invalid_plan" });
-  assert.ok(!logs.some((line) => line.includes(String(grant))));
+  const rejectedReference = await codex.callTool({ name: "plan_get", arguments: compatibilityArgs, _meta: { threadId: "synthetic-thread" } });
+  assert.deepEqual(rejectedReference.structuredContent, { code: "invalid_plan" });
+  assert.ok(!logs.some((line) => line.includes(String(grant)) || line.includes(String(reference))));
 });
 
 test("selects and pages independent plans with guarded switches and scoped history", async () => {

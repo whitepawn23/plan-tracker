@@ -153,7 +153,7 @@ if (process.send) {
       await measure(key, () => ok('plan_get', { planId: sized.planId }, key), 30);
     }
     await measure('panel-resource', async () => {
-      return clients[0].readResource({ uri: 'ui://agent-plan-tracker/v4/panel.html' });
+      return clients[0].readResource({ uri: 'ui://agent-plan-tracker/v5/panel.html' });
     }, 20);
     await measure('panel-tool', () => ok('plan_panel', {}, 'main'), 30);
     let work = (await create('writes')).plan;

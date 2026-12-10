@@ -78,7 +78,7 @@ export const getInput = z.strictObject({
   view: z.literal("panel").optional().describe("Reserved for reads from the plan panel."),
   includePlans: z.boolean().optional().describe("Include conversation navigation for the panel."),
   manualReference: z.boolean().optional().describe("Advanced panel recovery by reference, available only in ChatGPT Work."),
-  panelReadGrant: panelReadGrant.optional().describe("Private read grant returned to the Work panel when it opens."),
+  panelReadGrant: panelReadGrant.optional().describe("Signed reference returned when an authorized Work panel opens."),
 });
 
 /** Builds the change-batch schema for creation or update. */
@@ -205,6 +205,8 @@ export const lookupOutput = z.strictObject({
   selectionRevision: selectionRevision.optional(),
   navigation: navigationSchema.optional(),
 });
+/** Panel openings can carry their own signed reference when the host omits private metadata. */
+export const panelOutput = lookupOutput.extend({ refreshReference: panelReadGrant.optional() });
 /** List cursor invalidated when the selection revision changes. */
 const listCursor = z.strictObject({ planId, selectionRevision });
 /** Plan pagination input. */

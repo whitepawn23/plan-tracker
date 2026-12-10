@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { OpenAIUiToolMetadataSchema } from "@openai/mcp-extensions/server";
 import { z } from "zod";
-import { activateInput, activateOutput, createInput, getInput, historyInput, historyOutput, listInput, listOutput, lookupOutput, panelInput, planSchema, updateInput } from "../domain/contracts.js";
+import { activateInput, activateOutput, createInput, getInput, historyInput, historyOutput, listInput, listOutput, lookupOutput, panelInput, panelOutput, planSchema, updateInput } from "../domain/contracts.js";
 import { PlanError } from "../domain/plan-error.js";
 import { PlanErrorCode } from "../domain/plan-error.js";
 import { PlanStore } from "../domain/plan-store.js";
@@ -17,7 +17,8 @@ export { createWriteRetry } from "./write-retry.js";
 
 const packageMetadataSchema = z.object({ version: z.string() });
 const { version } = packageMetadataSchema.parse(JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")));
-const panelUri = "ui://agent-plan-tracker/v4/panel.html";
+const panelUri = "ui://agent-plan-tracker/v5/panel.html";
+const previousPanelUri = "ui://agent-plan-tracker/v4/panel.html";
 const panelMimeType = "text/html;profile=mcp-app";
 /** Length in bytes of the ephemeral key used to sign diagnostic labels. */
 const DIAGNOSTIC_HMAC_KEY_BYTES = 32;
@@ -99,9 +100,12 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
     const readOnly = { readOnlyHint: true, openWorldHint: false };
     const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-    server.registerResource("plan-panel", panelUri, { mimeType: panelMimeType }, async () => ({
-      contents: [{ uri: panelUri, mimeType: panelMimeType, text: panelHtml }],
-    }));
+    // Saved tool results can still reference the previous resource URI.
+    for (const [name, uri] of [["plan-panel", panelUri], ["plan-panel-v4", previousPanelUri]] as const) {
+      server.registerResource(name, uri, { mimeType: panelMimeType }, async () => ({
+        contents: [{ uri, mimeType: panelMimeType, text: panelHtml }],
+      }));
+    }
 
     server.registerTool("plan_create", {
       title: "Create work plan",
@@ -145,7 +149,10 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
         ? result.status === "no_active" ? "This conversation has plans but no active plan." : "No plan is associated."
         : `Plan revision ${revision}.`);
       if (openingPanel && entry === "work" && context && result.status === "snapshot") {
-        response._meta = { panelReadGrant: issuePanelReadGrant(secret, result.plan.planId, context) };
+        response._meta = { panelReadGrant: issuePanelReadGrant(secret, result.plan.planId, context, "metadata") };
+        response.structuredContent = {
+          ...output, refreshReference: issuePanelReadGrant(secret, result.plan.planId, context, "result"),
+        };
       }
       return { response, outcome: result.status, revision };
     }
@@ -189,7 +196,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
     server.registerTool("plan_panel", {
       title: "Work plan panel",
       description: "Present the existing plan when starting visible tracking or when asked to show progress. Open the view once per tracking session. Pass a known plan reference to show a specific plan in the current conversation.",
-      inputSchema: panelInput, outputSchema: lookupOutput, annotations: readOnly,
+      inputSchema: panelInput, outputSchema: panelOutput, annotations: readOnly,
       _meta: { ui: { resourceUri: panelUri, visibility: ["model", "app"] }, "openai/ui": panelMetadata },
     }, (input, ctx) => run("plan_panel", "entrypoint-or-inline", ctx.mcpReq._meta,
       (context) => read(input, context, true)));

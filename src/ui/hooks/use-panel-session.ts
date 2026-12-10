@@ -1,7 +1,7 @@
 /** Coordinates MCP Apps connection, read selection, polling, and panel shutdown. */
 import { App, type McpUiTheme } from "@modelcontextprotocol/ext-apps";
 import { useEffect, useRef, useState } from "react";
-import { lookupOutput, panelReadGrant, planId, type LookupOutput, type Plan } from "../../domain/contracts.js";
+import { lookupOutput, panelOutput, panelReadGrant, planId, type LookupOutput, type Plan } from "../../domain/contracts.js";
 import { PlanErrorCode } from "../../domain/plan-error.js";
 
 /** Version injected into MCP Apps application configuration. */
@@ -355,7 +355,11 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
             reportResult("refresh_context");
             return;
           }
-          if (result.status !== "unbound" && !usedGrant) openingResult = "finished";
+          const displayed = current.result.status === "snapshot" ? current.result.plan : undefined;
+          if (openingResult === "displayed" && !usedGrant
+            && (result.status === "no_active" || (result.status === "snapshot" && result.plan.planId !== displayed?.planId))) {
+            openingResult = "finished";
+          }
           if (result.status === "no_active" || (result.status === "snapshot" && result.plan.planId !== openingGrant?.planId)) {
             openingGrant = undefined;
             publish({ signedRefresh: "not_received" });
@@ -477,25 +481,26 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
         changeSelection(id.data, "tool");
       }
     };
-    /** Uses the host-delivered opening snapshot until an ordinary read confirms the selection. */
+    /** Accepts late opening credentials for the displayed plan without reverting its revision. */
     function acceptOpeningResult(structuredContent: unknown, grantValue: unknown) {
       if (closed || isTransportUnavailable() || openingResult === "finished") return;
-      const parsed = lookupOutput.safeParse(structuredContent);
+      const parsed = panelOutput.safeParse(structuredContent);
       if (!parsed.success || parsed.data.result.status !== "snapshot") return;
       const { result } = parsed.data;
       if (explicitId && result.plan.planId !== explicitId) return;
-      if (openingResult === "displayed" && (current.result.status !== "snapshot"
-        || current.result.plan.planId !== result.plan.planId)) return;
-      const grant = panelReadGrant.safeParse(grantValue);
-      if (grant.success && openingGrant?.signature !== grant.data) {
-        openingGrant = { planId: result.plan.planId, signature: grant.data };
+      const displayed = current.result.status === "snapshot" ? current.result.plan : undefined;
+      if (displayed && displayed.planId !== result.plan.planId) return;
+      const privateGrant = panelReadGrant.safeParse(grantValue);
+      const signature = privateGrant.success ? privateGrant.data : parsed.data.refreshReference;
+      if (signature && (privateGrant.success || !openingGrant) && openingGrant?.signature !== signature) {
+        openingGrant = { planId: result.plan.planId, signature };
         publish({ signedRefresh: "received" });
       }
       if (openingResult === "displayed") return;
 
       const contextUnavailable = current.problem === "missing" || current.result.status === "unbound";
       openingResult = "displayed";
-      show(result);
+      if (!displayed || result.plan.revision > displayed.revision) show(result);
       if (contextUnavailable) reportResult("refresh_context");
     }
     app.ontoolresult = ({ isError, structuredContent, _meta }) => {
