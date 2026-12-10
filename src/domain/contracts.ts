@@ -206,7 +206,10 @@ export const lookupOutput = z.strictObject({
   navigation: navigationSchema.optional(),
 });
 /** Panel openings can carry their own signed reference when the host omits private metadata. */
-export const panelOutput = lookupOutput.extend({ refreshReference: panelReadGrant.optional() });
+export const panelOutput = lookupOutput.extend({
+  refreshReference: panelReadGrant.optional(),
+  refreshHandle: planId.optional(),
+});
 /** List cursor invalidated when the selection revision changes. */
 const listCursor = z.strictObject({ planId, selectionRevision });
 /** Plan pagination input. */

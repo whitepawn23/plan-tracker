@@ -92,6 +92,8 @@ let selectionRevision = 1;
 let grantedPlan;
 let widgetToolResult;
 const syntheticReadGrant = `9999999999999.${"a".repeat(64)}`;
+const syntheticRefreshHandle = crypto.randomUUID();
+let legacyPanelSchema = false;
 let widgetInstance = "first-chat";
 const widgetStates = new Map();
 window.createWidgetBridge = () => {
@@ -209,11 +211,15 @@ function result(request, result) {
 }
 /** Models MCP results and errors configured by each UI scenario. */
 function answer(request) {
-  if (grantedPlan && request.params.arguments.panelReadGrant === syntheticReadGrant) {
-    const { planId, knownRevision, includePlans, manualReference } = request.params.arguments;
-    assert(planId === grantedPlan.planId && !includePlans && !manualReference, "Grant read exceeded the opened plan");
+  const args = request.params.arguments;
+  // Older connector catalogs drop the extra argument before the server sees it.
+  const hasGrant = legacyPanelSchema ? args.planId === syntheticRefreshHandle : args.panelReadGrant === syntheticReadGrant;
+  if (grantedPlan && hasGrant) {
+    const { knownRevision, includePlans, manualReference } = args;
+    assert(args.planId === (legacyPanelSchema ? syntheticRefreshHandle : grantedPlan.planId)
+      && !includePlans && !manualReference && (!legacyPanelSchema || !args.panelReadGrant), "Grant read exceeded the opened plan");
     result(request, knownRevision === grantedPlan.revision
-      ? { status: "unchanged", planId, revision: knownRevision }
+      ? { status: "unchanged", planId: grantedPlan.planId, revision: knownRevision }
       : { status: "snapshot", plan: grantedPlan });
     return;
   }
@@ -357,15 +363,19 @@ async function run() {
     content: [], structuredContent: { result: { status: "snapshot", plan } },
     _meta: { panelReadGrant: syntheticReadGrant },
   };
-  for (const openingPath of ["notification", "widget", "structured-only"]) {
+  for (const openingPath of ["notification", "widget", "structured-only", "legacy-schema"]) {
+    legacyPanelSchema = openingPath === "legacy-schema";
     const useWidgetMetadata = openingPath === "widget";
     holdNext = true;
     widgetToolResult = useWidgetMetadata ? signedOpeningResult : undefined;
     frame.src = useWidgetMetadata ? "/panel-hosted" : "/panel";
     await until(() => held, "Initial read was not held for the signed opening result");
     if (!useWidgetMetadata) {
-      const result = openingPath === "structured-only" ? {
-        content: [], structuredContent: { ...signedOpeningResult.structuredContent, refreshReference: syntheticReadGrant },
+      const result = openingPath === "structured-only" || legacyPanelSchema ? {
+        content: [], structuredContent: {
+          ...signedOpeningResult.structuredContent, refreshReference: syntheticReadGrant,
+          ...(legacyPanelSchema && { refreshHandle: syntheticRefreshHandle }),
+        },
       } : signedOpeningResult;
       send({ method: "ui/notifications/tool-result", params: result });
     }
@@ -394,13 +404,14 @@ async function run() {
     button("Settings").click();
     await until(() => find(".signed-refresh")?.textContent === "Signed refresh failed.", "Failed signed refresh was not reported");
     widgetToolResult = undefined;
+    legacyPanelSchema = false;
     outcome = "snapshot";
     activePlan = plan;
     catalog = [plan];
   }
   frame.src = "/panel-hosted";
   await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the signed read");
-  checks.push("Signed refresh works through both host paths and when only structured content survives; diagnostics conceal the reference");
+  checks.push("Signed refresh works through both host paths, without private metadata and with a connector that filters the newer input");
 
   const initialRefresh = { ...plan, title: "Plan from the first poll", revision: plan.revision + 1 };
   activePlan = initialRefresh;

@@ -207,7 +207,7 @@ async function runTask(task) {
         const { tools } = await client.listTools();
         assert.equal(tools.length, 7);
         const { resources } = await client.listResources();
-        assert(resources.some(({ uri }) => uri === 'ui://agent-plan-tracker/v5/panel.html'));
+        assert(resources.some(({ uri }) => uri === 'ui://agent-plan-tracker/v6/panel.html'));
       } finally { await client.close(); }
     }
     let resumeId;

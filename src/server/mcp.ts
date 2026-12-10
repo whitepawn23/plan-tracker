@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { isSqliteContention, RetryableSqliteContention } from "../storage/sqlite.js";
 import { readFileSync } from "node:fs";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
@@ -17,9 +17,13 @@ export { createWriteRetry } from "./write-retry.js";
 
 const packageMetadataSchema = z.object({ version: z.string() });
 const { version } = packageMetadataSchema.parse(JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")));
-const panelUri = "ui://agent-plan-tracker/v5/panel.html";
-const previousPanelUri = "ui://agent-plan-tracker/v4/panel.html";
+const panelUri = "ui://agent-plan-tracker/v6/panel.html";
+const panelResources = [["plan-panel", panelUri], ["plan-panel-v4", "ui://agent-plan-tracker/v4/panel.html"],
+  ["plan-panel-v5", "ui://agent-plan-tracker/v5/panel.html"]] as const;
 const panelMimeType = "text/html;profile=mcp-app";
+/** Bounds retained panel openings across MCP requests for this listener. */
+const maxPanelHandles = 4096;
+type PanelHandle = { planId: string; grant: string };
 /** Length in bytes of the ephemeral key used to sign diagnostic labels. */
 const DIAGNOSTIC_HMAC_KEY_BYTES = 32;
 /** HMAC algorithm used for current diagnostic label derivation. */
@@ -55,6 +59,14 @@ const codexInstructions = "In Codex, the primary agent uses plan_* for tracked e
 export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer, retryWrite: WriteRetry,
   log?: (line: string) => void, entry: McpEntry = "work") {
   const diagnosticKey = log ? randomBytes(DIAGNOSTIC_HMAC_KEY_BYTES) : undefined;
+  const panelHandles = new Map<string, PanelHandle>();
+
+  /** The connector already accepts UUIDs, even if it filters the newer grant argument. */
+  function panelHandle(selector: z.infer<typeof getInput>) {
+    if (entry === "work" && selector.view === "panel" && selector.planId
+      && !selector.manualReference && !selector.panelReadGrant) return panelHandles.get(selector.planId);
+    return undefined;
+  }
 
   /** Resolves this call's context and limits translation to known errors. */
   async function run(tool: string, source: string, metadata: Record<string, unknown> | undefined,
@@ -101,7 +113,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
     const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
     // Saved tool results can still reference the previous resource URI.
-    for (const [name, uri] of [["plan-panel", panelUri], ["plan-panel-v4", previousPanelUri]] as const) {
+    for (const [name, uri] of panelResources) {
       server.registerResource(name, uri, { mimeType: panelMimeType }, async () => ({
         contents: [{ uri, mimeType: panelMimeType, text: panelHtml }],
       }));
@@ -128,12 +140,13 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
     }, true));
 
     /** Shares plan reading between get and panel while preserving access checks. */
-    function read(selector: z.infer<typeof getInput>, context?: string, openingPanel = false) {
+    function read(selector: z.infer<typeof getInput>, context?: string, openingPanel = false, handle?: PanelHandle) {
       if (entry === "codex" && selector.manualReference) {
         throw new PlanError(PlanErrorCode.ManualReferenceUnsupported, "Manual reference lookup is unavailable in Codex.");
       }
       const panel = selector.view === "panel";
-      const { planId, panelReadGrant } = selector;
+      const planId = handle?.planId ?? selector.planId;
+      const panelReadGrant = handle?.grant ?? selector.panelReadGrant;
       if (panelReadGrant && (entry !== "work" || !panel || !planId || selector.manualReference)) {
         throw new PlanError(PlanErrorCode.InvalidPlan, "A panel read grant requires an explicit Work panel lookup.");
       }
@@ -149,9 +162,16 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
         ? result.status === "no_active" ? "This conversation has plans but no active plan." : "No plan is associated."
         : `Plan revision ${revision}.`);
       if (openingPanel && entry === "work" && context && result.status === "snapshot") {
-        response._meta = { panelReadGrant: issuePanelReadGrant(secret, result.plan.planId, context, "metadata") };
+        const refreshHandle = randomUUID();
+        const grant = issuePanelReadGrant(secret, result.plan.planId, context, "metadata");
+        panelHandles.set(refreshHandle, { planId: result.plan.planId, grant });
+        if (panelHandles.size > maxPanelHandles) {
+          const oldest = panelHandles.keys().next().value;
+          if (oldest !== undefined) panelHandles.delete(oldest);
+        }
+        response._meta = { panelReadGrant: grant };
         response.structuredContent = {
-          ...output, refreshReference: issuePanelReadGrant(secret, result.plan.planId, context, "result"),
+          ...output, refreshHandle, refreshReference: issuePanelReadGrant(secret, result.plan.planId, context, "result"),
         };
       }
       return { response, outcome: result.status, revision };
@@ -162,9 +182,12 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
       description: "Read the active plan before working. Use planId to read another plan from this conversation without activating it.",
       inputSchema: getInput, outputSchema: lookupOutput, annotations: readOnly,
       _meta: { ui: { visibility: ["model", "app"] } },
-    }, (input, ctx) => run("plan_get", input.panelReadGrant ? "panel-grant"
-      : input.view === "panel" && input.manualReference ? "panel-manual" : input.view ?? "unspecified", ctx.mcpReq._meta,
-      (context) => read(input, context)));
+    }, (input, ctx) => {
+      const handle = panelHandle(input);
+      return run("plan_get", input.panelReadGrant || handle ? "panel-grant"
+        : input.view === "panel" && input.manualReference ? "panel-manual" : input.view ?? "unspecified", ctx.mcpReq._meta,
+        (context) => read(input, context, false, handle));
+    });
 
     server.registerTool("plan_list", {
       title: "List conversation plans",

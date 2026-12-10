@@ -68,6 +68,8 @@ const INVALID_PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
 export type Problem = "bridge" | "bridge_unavailable" | "server" | "contract" | "missing" | "refresh_context" | "unexpected";
 /** Diagnostic status of the opening grant, without disclosing its contents. */
 export type SignedRefresh = "not_received" | "received" | "succeeded" | "failed";
+/** Authorization tied to the opening plan; the handle travels in the legacy UUID argument. */
+type OpeningGrant = { planId: string } & ({ handle: string; signature?: never } | { handle?: never; signature: string });
 /** Local measurement of approximate wait until a revision renders. */
 export type PanelReading = {
   /** Revision of the displayed snapshot. */
@@ -209,7 +211,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     let manualReference = false;
     let selectionRequest = 0;
     let openingResult: "waiting" | "displayed" | "finished" = "waiting";
-    let openingGrant: { planId: string; signature: string } | undefined;
+    let openingGrant: OpeningGrant | undefined;
     let current = initialView;
     let pendingRefresh: "manual" | "automatic" | undefined;
     let consecutiveFailures = 0;
@@ -314,7 +316,8 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           usedGrant = true;
           requestedId = grant.planId;
           response = await app.callServerTool({ name: "plan_get", arguments: {
-            view: "panel", planId: grant.planId, panelReadGrant: grant.signature,
+            view: "panel", planId: grant.handle ?? grant.planId,
+            ...(grant.signature && { panelReadGrant: grant.signature }),
             ...(snapshot?.planId === grant.planId && { knownRevision: snapshot.revision }),
           } }, { timeout: MCP_REQUEST_TIMEOUT_MS });
           if (closed || request !== selectionRequest) return;
@@ -492,7 +495,11 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       if (displayed && displayed.planId !== result.plan.planId) return;
       const privateGrant = panelReadGrant.safeParse(grantValue);
       const signature = privateGrant.success ? privateGrant.data : parsed.data.refreshReference;
-      if (signature && (privateGrant.success || !openingGrant) && openingGrant?.signature !== signature) {
+      const handle = parsed.data.refreshHandle;
+      if (handle && openingGrant?.handle !== handle) {
+        openingGrant = { planId: result.plan.planId, handle };
+        publish({ signedRefresh: "received" });
+      } else if (signature && !openingGrant?.handle && (privateGrant.success || !openingGrant) && openingGrant?.signature !== signature) {
         openingGrant = { planId: result.plan.planId, signature };
         publish({ signedRefresh: "received" });
       }
