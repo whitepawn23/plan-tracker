@@ -64,7 +64,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
   /** The connector already accepts UUIDs, even if it filters the newer grant argument. */
   function panelHandle(selector: z.infer<typeof getInput>) {
     if (entry === "work" && selector.view === "panel" && selector.planId
-      && !selector.manualReference && !selector.panelReadGrant) return panelHandles.get(selector.planId);
+      && !selector.manualReference && !selector.panelReadGrant && !selector.navigationReference) return panelHandles.get(selector.planId);
     return undefined;
   }
 
@@ -145,16 +145,24 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
         throw new PlanError(PlanErrorCode.ManualReferenceUnsupported, "Manual reference lookup is unavailable in Codex.");
       }
       const panel = selector.view === "panel";
+      const navigationReference = selector.navigationReference;
+      if (navigationReference && (entry !== "work" || !panel || selector.manualReference || selector.panelReadGrant)) {
+        throw new PlanError(PlanErrorCode.InvalidPlan, "A navigation reference requires a Work panel lookup.");
+      }
       const planId = handle?.planId ?? selector.planId;
       const panelReadGrant = handle?.grant ?? selector.panelReadGrant;
       if (panelReadGrant && (entry !== "work" || !panel || !planId || selector.manualReference)) {
         throw new PlanError(PlanErrorCode.InvalidPlan, "A panel read grant requires an explicit Work panel lookup.");
       }
-      const output = panelReadGrant && planId
-        ? store.lookup(planId, undefined, selector.knownRevision, false, (owner) =>
-          owner !== undefined && allowsWorkManualReference(owner) && verifyPanelReadGrant(secret, planId, owner, panelReadGrant))
-        : store.lookup(planId, context, selector.knownRevision,
-          panel && selector.includePlans, panel && selector.manualReference ? allowsWorkManualReference : undefined);
+      const output = navigationReference
+        ? store.lookupFromPanelReference(navigationReference.planId, (owner) => owner !== undefined
+          && allowsWorkManualReference(owner) && verifyPanelReadGrant(secret, navigationReference.planId, owner, navigationReference.grant),
+        planId, selector.knownRevision)
+        : panelReadGrant && planId
+          ? store.lookup(planId, undefined, selector.knownRevision, false, (owner) =>
+            owner !== undefined && allowsWorkManualReference(owner) && verifyPanelReadGrant(secret, planId, owner, panelReadGrant))
+          : store.lookup(planId, context, selector.knownRevision, openingPanel || (panel && selector.includePlans),
+            panel && selector.manualReference ? allowsWorkManualReference : undefined);
       const { result } = output;
       const revision = result.status === "snapshot" ? result.plan.revision
         : result.status === "unchanged" ? result.revision : undefined;
@@ -184,7 +192,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
       _meta: { ui: { visibility: ["model", "app"] } },
     }, (input, ctx) => {
       const handle = panelHandle(input);
-      return run("plan_get", input.panelReadGrant || handle ? "panel-grant"
+      return run("plan_get", input.navigationReference ? "panel-navigation" : input.panelReadGrant || handle ? "panel-grant"
         : input.view === "panel" && input.manualReference ? "panel-manual" : input.view ?? "unspecified", ctx.mcpReq._meta,
         (context) => read(input, context, false, handle));
     });
@@ -218,7 +226,7 @@ export function createProbe(panelHtml: string, store: PlanStore, secret: Buffer,
 
     server.registerTool("plan_panel", {
       title: "Work plan panel",
-      description: "Present the existing plan when starting visible tracking or when asked to show progress. Open the view once per tracking session. Pass a known plan reference to show a specific plan in the current conversation.",
+      description: "Open the conversation's work plan panel. Reuse the existing panel when creating or activating another plan in the same conversation. The selector lists the conversation's plans. Reopen on request or when the panel was closed. Pass a known plan reference to show a specific plan when opening the panel.",
       inputSchema: panelInput, outputSchema: panelOutput, annotations: readOnly,
       _meta: { ui: { resourceUri: panelUri, visibility: ["model", "app"] }, "openai/ui": panelMetadata },
     }, (input, ctx) => run("plan_panel", "entrypoint-or-inline", ctx.mcpReq._meta,

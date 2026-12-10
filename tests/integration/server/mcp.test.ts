@@ -227,7 +227,7 @@ test("refreshes a Work panel across missing or mismatched session metadata using
     { result: { status: "unchanged", planId: openedPlan.planId, revision: 1 } });
   const updated = await call("plan_update", {
     planId: openedPlan.planId, operationId: randomUUID(), expectedRevision: 1,
-    changes: [{ type: "set_status", activityId: openedPlan.activities[0].activityId, status: "in_progress" }],
+    changes: [{ type: "set_status", activityId: openedPlan.activities[0].activityId, status: "completed" }],
   }, openingContext);
   const updatedPlan = planSchema.parse(updated.structuredContent?.plan);
   assert.equal(updatedPlan.revision, 2);
@@ -249,6 +249,24 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   assert.equal((await call("plan_get", { ...args, panelReadGrant: `1.${"0".repeat(64)}` })).structuredContent?.code, "plan_not_found");
   assert.equal((await call("plan_get", { ...args, view: undefined })).structuredContent?.code, "invalid_plan");
   assert.equal((await call("plan_get", { ...args, manualReference: true })).structuredContent?.code, "invalid_plan");
+  const secondPlan = planSchema.parse((await call("plan_create", {
+    ...makePlan("Second panel plan"), expectedSelectionRevision: 1, replaceUnfinished: true,
+  }, openingContext)).structuredContent?.plan);
+  const scoped = { view: "panel", navigationReference: { planId: openedPlan.planId, grant: reference } };
+  for (const metadata of [undefined, otherContext]) {
+    const followed = lookupOutput.parse((await call("plan_get", scoped, metadata)).structuredContent);
+    assert.deepEqual(followed.result, { status: "snapshot", plan: secondPlan });
+    assert.deepEqual(followed.navigation?.plans.map(({ planId, active }) => [planId, active]),
+      [[secondPlan.planId, true], [openedPlan.planId, false]]);
+    const selected = lookupOutput.parse((await call("plan_get", { ...scoped, planId: openedPlan.planId }, metadata)).structuredContent);
+    assert.deepEqual(selected.result, { status: "snapshot", plan: updatedPlan });
+    assert.deepEqual(selected.navigation, followed.navigation);
+    assert.equal((await call("plan_get", { ...scoped, planId: otherPlan.planId }, metadata)).structuredContent?.code,
+      "plan_not_found");
+  }
+  assert.equal((await call("plan_get", { ...scoped, manualReference: true })).structuredContent?.code, "invalid_plan");
+  assert.equal((await call("plan_get", { ...scoped, navigationReference: { ...scoped.navigationReference, planId: otherPlan.planId } })).structuredContent?.code,
+    "plan_not_found");
   const panelLookup = { view: "panel", planId: openedPlan.planId };
   await call("plan_get", panelLookup);
   await call("plan_get", { ...panelLookup, manualReference: true });
@@ -267,6 +285,8 @@ test("refreshes a Work panel across missing or mismatched session metadata using
   assert.deepEqual(rejectedReference.structuredContent, { code: "invalid_plan" });
   const rejectedHandle = await codex.callTool({ name: "plan_get", arguments: legacyArgs, _meta: { threadId: "synthetic-thread" } });
   assert.deepEqual(rejectedHandle.structuredContent, { code: "plan_not_found" });
+  const rejectedNavigation = await codex.callTool({ name: "plan_get", arguments: scoped, _meta: { threadId: "synthetic-thread" } });
+  assert.deepEqual(rejectedNavigation.structuredContent, { code: "invalid_plan" });
   assert.ok(!logs.some((line) => line.includes(String(grant)) || line.includes(String(reference)) || line.includes(handle)));
 });
 

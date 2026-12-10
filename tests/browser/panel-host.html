@@ -94,6 +94,7 @@ let widgetToolResult;
 const syntheticReadGrant = `9999999999999.${"a".repeat(64)}`;
 const syntheticRefreshHandle = crypto.randomUUID();
 let legacyPanelSchema = false;
+let scopedPanelNavigation = false;
 let widgetInstance = "first-chat";
 const widgetStates = new Map();
 window.createWidgetBridge = () => {
@@ -212,6 +213,14 @@ function result(request, result) {
 /** Models MCP results and errors configured by each UI scenario. */
 function answer(request) {
   const args = request.params.arguments;
+  if (scopedPanelNavigation && args.navigationReference?.grant === syntheticReadGrant && !args.manualReference) {
+    const selected = args.planId ? catalog.find(({ planId }) => planId === args.planId) : activePlan;
+    assert(selected, "Panel navigation requested a plan outside the opening chat");
+    result(request, args.knownRevision === selected.revision
+      ? { status: "unchanged", planId: selected.planId, revision: selected.revision }
+      : { status: "snapshot", plan: selected });
+    return;
+  }
   // Older connector catalogs drop the extra argument before the server sees it.
   const hasGrant = legacyPanelSchema ? args.planId === syntheticRefreshHandle : args.panelReadGrant === syntheticReadGrant;
   if (grantedPlan && hasGrant) {
@@ -243,7 +252,7 @@ function answer(request) {
       result(request, { status: "snapshot", plan: {} });
       break;
     case "unbound":
-      result(request, { status: "unbound" });
+      value(request, { content: [], structuredContent: { result: { status: "unbound" } } });
       break;
     default: {
       const { planId, knownRevision } = request.params.arguments;
@@ -412,6 +421,40 @@ async function run() {
   frame.src = "/panel-hosted";
   await until(() => find("#plan-title")?.textContent === plan.title, "Ordinary panel did not reopen after the signed read");
   checks.push("Signed refresh works through both host paths, without private metadata and with a connector that filters the newer input");
+
+  const otherPlanInChat = { ...plan, planId: crypto.randomUUID(), title: "Another plan in the opening chat" };
+  scopedPanelNavigation = true;
+  holdNext = true;
+  outcome = "unbound";
+  frame.src = "/panel";
+  await until(() => held, "Initial read was not held for scoped navigation");
+  send({ method: "ui/notifications/tool-result", params: {
+    content: [], structuredContent: { result: { status: "snapshot", plan }, refreshReference: syntheticReadGrant,
+      refreshHandle: syntheticRefreshHandle },
+  } });
+  await until(() => find("#plan-title")?.textContent === plan.title, "Scoped opening was not displayed");
+  catalog = [otherPlanInChat, plan];
+  activePlan = otherPlanInChat;
+  selectionRevision += 1;
+  const unboundRead = held;
+  held = undefined;
+  answer(unboundRead);
+  await until(() => !button("Refresh")?.disabled, "The initial unscoped request did not settle");
+  button("Refresh").click();
+  await until(() => find("#plan-title")?.textContent === otherPlanInChat.title && find("#conversation-plans"),
+    "The existing panel did not receive its chat catalog after losing host context");
+  for (const target of [plan, otherPlanInChat]) {
+    find("#conversation-plans").click();
+    await until(() => find(`#plan-option-${target.planId}`), "The scoped catalog did not contain the requested plan");
+    find(`#plan-option-${target.planId}`).click();
+    await until(() => find("#plan-title")?.textContent === target.title, "The scoped picker did not change the displayed plan");
+    assert(calls.at(-1).navigationReference?.planId === plan.planId && !calls.at(-1).manualReference,
+      "The selection did not use the saved opening reference");
+  }
+  assert(activePlan === otherPlanInChat, "Viewing an earlier plan changed the active plan");
+  checks.push("One panel discovers and switches plans when the host discontinues conversation metadata");
+  scopedPanelNavigation = false;
+  outcome = "snapshot";
 
   const initialRefresh = { ...plan, title: "Plan from the first poll", revision: plan.revision + 1 };
   activePlan = initialRefresh;

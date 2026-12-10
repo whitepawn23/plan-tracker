@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { createInput, historyOutput, listOutput, lookupOutput, planSchema, readOutput, updateInput, type Plan } from "../../../src/domain/contracts.js";
+import { createInput, historyOutput, listOutput, lookupOutput, panelOutput, planSchema, readOutput, updateInput, type Plan } from "../../../src/domain/contracts.js";
 import { PlanStore } from "../../../src/domain/plan-store.js";
 import { startHttpServer } from "../../../src/server/http.js";
 import { SqlitePlanPersistence } from "../../../src/storage/sqlite.js";
@@ -423,6 +423,7 @@ test("recovers the existing conversation and operation history after server rest
   let plan;
   let mutation;
   let updated;
+  let opening;
   try {
     const created = await initial.call("plan_create", creation);
     plan = planSchema.parse(created.structuredContent?.plan);
@@ -432,12 +433,19 @@ test("recovers the existing conversation and operation history after server rest
     };
     updated = planSchema.parse((await initial.call("plan_update", mutation)).structuredContent?.plan);
     assert.equal(updated.revision, 2);
+    opening = panelOutput.parse((await initial.call("plan_panel", {})).structuredContent);
+    assert.ok(opening.refreshReference);
   } finally {
     await initial.close();
   }
 
   const resumed = await start(path);
   try {
+    const recovered = lookupOutput.parse((await resumed.call("plan_get", { view: "panel",
+      navigationReference: { planId: plan.planId, grant: opening.refreshReference },
+    }, "another-conversation")).structuredContent);
+    assert.deepEqual(recovered.result, { status: "snapshot", plan: updated });
+    assert.deepEqual(recovered.navigation?.plans.map(({ planId }) => planId), [plan.planId]);
     const panel = await resumed.call("plan_panel", {});
     assert.deepEqual(readOutput.parse(panel.structuredContent?.result), { status: "snapshot", plan: updated });
     assert.deepEqual((await resumed.call("plan_get", {}, "another-conversation")).structuredContent,

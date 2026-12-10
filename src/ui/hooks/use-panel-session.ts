@@ -208,6 +208,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
     let timer: number | undefined;
     let retryDelay = INITIAL_POLL_INTERVAL_MS;
     let explicitId: string | undefined;
+    let navigationAccess: { planId: string; grant: string } | undefined;
     let manualReference = false;
     let selectionRequest = 0;
     let openingResult: "waiting" | "displayed" | "finished" = "waiting";
@@ -293,26 +294,37 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       const { result: previous } = current;
       const snapshot = previous.status === "snapshot" ? previous.plan : undefined;
       const request = selectionRequest;
+      const scopedNavigation = manualReference ? undefined : navigationAccess;
+      const hasOpeningCatalog = (output: LookupOutput) => output.navigation?.plans.some(
+        ({ planId }) => planId === scopedNavigation?.planId);
       let usedGrant = false;
       try {
+        const args = {
+          view: "panel",
+          includePlans: true,
+          ...(manualReference && { manualReference: true }),
+          ...(requestedId && { planId: requestedId, ...(snapshot?.planId === requestedId && { knownRevision: snapshot.revision }) }),
+        };
         let response = await app.callServerTool({
-          name: "plan_get",
-          arguments: {
-            view: "panel",
-            includePlans: true,
-            ...(manualReference && { manualReference: true }),
-            ...(requestedId && { planId: requestedId, ...(snapshot?.planId === requestedId && { knownRevision: snapshot.revision }) }),
-          },
+          name: "plan_get", arguments: args,
         }, { timeout: MCP_REQUEST_TIMEOUT_MS });
         if (closed || request !== selectionRequest) return;
         let parsed = lookupOutput.safeParse(response.structuredContent);
+        if (scopedNavigation && !(parsed.success && hasOpeningCatalog(parsed.data))) {
+          response = await app.callServerTool({ name: "plan_get",
+            arguments: { ...args, navigationReference: scopedNavigation },
+          }, { timeout: MCP_REQUEST_TIMEOUT_MS });
+          if (closed || request !== selectionRequest) return;
+          parsed = lookupOutput.safeParse(response.structuredContent);
+        }
         const grant = openingGrant;
         const unavailable = response.isError ? response.structuredContent?.code === PlanErrorCode.PlanNotFound
           : parsed.success && (parsed.data.result.status === "unbound"
+            || (scopedNavigation && !hasOpeningCatalog(parsed.data))
             || (grant && (parsed.data.result.status === "no_active"
               || (parsed.data.result.status === "snapshot" && parsed.data.result.plan.planId !== grant.planId))
               && !parsed.data.navigation?.plans.some(({ planId }) => planId === grant.planId)));
-        if (grant && unavailable) {
+        if (grant && unavailable && (!scopedNavigation || !explicitId)) {
           usedGrant = true;
           requestedId = grant.planId;
           response = await app.callServerTool({ name: "plan_get", arguments: {
@@ -327,6 +339,10 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
           const matchingRevision = grantedResult?.status === "unchanged" && grantedResult.planId === grant.planId
             && snapshot?.planId === grant.planId && snapshot.revision === grantedResult.revision;
           publish({ signedRefresh: !response.isError && (matchingSnapshot || matchingRevision) ? "succeeded" : "failed" });
+        }
+        if (scopedNavigation && !usedGrant && parsed.success && !hasOpeningCatalog(parsed.data)) {
+          reportResult("refresh_context");
+          return;
         }
         if (response.isError) {
           const code = response.structuredContent?.code;
@@ -368,7 +384,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
             publish({ signedRefresh: "not_received" });
           }
           if (result.status !== "unchanged") show(result);
-          if (current.navigation?.selectionRevision !== navigation?.selectionRevision) publish({ navigation });
+          if ((!usedGrant || navigation) && current.navigation?.selectionRevision !== navigation?.selectionRevision) publish({ navigation });
           reportResult();
         }
       } catch (error) {
@@ -445,6 +461,7 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
         openingGrant = undefined;
         publish({ signedRefresh: "not_received" });
       }
+      if (byReference) publish({ navigation: undefined });
       if (id !== explicitId || byReference !== manualReference || discardsOpeningGrant) {
         selectionRequest += 1;
         consecutiveFailures = 0;
@@ -496,6 +513,9 @@ export function usePanelSession({ onToolReference, onHostTheme }: PanelSessionOp
       const privateGrant = panelReadGrant.safeParse(grantValue);
       const signature = privateGrant.success ? privateGrant.data : parsed.data.refreshReference;
       const handle = parsed.data.refreshHandle;
+      const navigation = parsed.data.navigation;
+      if (signature) navigationAccess = { planId: result.plan.planId, grant: signature };
+      if (navigation && (!current.navigation || navigation.selectionRevision > current.navigation.selectionRevision)) publish({ navigation });
       if (handle && openingGrant?.handle !== handle) {
         openingGrant = { planId: result.plan.planId, handle };
         publish({ signedRefresh: "received" });

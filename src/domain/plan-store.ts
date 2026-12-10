@@ -147,6 +147,13 @@ export class PlanStore {
     });
   }
 
+  /** Resolves a signed opening plan's immutable owning context before reading its catalog or a plan in that context. */
+  lookupFromPanelReference(openingPlanId: string, verifyOwner: (owner?: string) => boolean,
+    selectedPlanId?: string, knownRevision?: number): LookupOutput {
+    const { context } = this.find(openingPlanId, undefined, verifyOwner);
+    return this.lookup(selectedPlanId, context, knownRevision, true);
+  }
+
   /**
    * Resolves a snapshot or unchanged response after validating context access.
    * @param planId Explicit UUID, or absent to resolve by context.

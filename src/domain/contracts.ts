@@ -79,6 +79,8 @@ export const getInput = z.strictObject({
   includePlans: z.boolean().optional().describe("Include conversation navigation for the panel."),
   manualReference: z.boolean().optional().describe("Advanced panel recovery by reference, available only in ChatGPT Work."),
   panelReadGrant: panelReadGrant.optional().describe("Signed reference returned when an authorized Work panel opens."),
+  navigationReference: z.strictObject({ planId, grant: panelReadGrant }).optional()
+    .describe("Opening plan and signed reference for read-only navigation in its Work conversation."),
 });
 
 /** Builds the change-batch schema for creation or update. */
