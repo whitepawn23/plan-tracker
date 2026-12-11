@@ -37,8 +37,9 @@ const planOutput = z.strictObject({ plan: planSchema });
 
 /** Shared server instructions for tracking synthetic work. */
 const instructions = [
-  "Track execution when work has distinct milestones or checks, including complex work with text deliverables. Skip simple requests and proposals for future work.",
+  "Save requested work plans with concrete stages even when execution starts later. Keep new activities pending until work starts. Track execution when work has distinct milestones or checks, including complex work with text deliverables. Skip simple requests, exploratory outlines, and requests to keep the plan only in chat.",
   "Use synthetic task data only. Start with plan_get({}) and reuse a matching plan. Use track-agent-execution for the tracking workflow when available.",
+  "On supported hosts, open plan_panel for the first visible plan and reuse the panel for later plans. For status-only requests, open it only if asked.",
   "Write plan content in the user's language unless they explicitly request another language. Preserve non-English and non-Latin text exactly as supplied.",
   "Use the revisions returned by the server, reuse operation IDs only for exact retries, and reconcile saved state after recoverable errors.",
 ].join("\n");
