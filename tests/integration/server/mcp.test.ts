@@ -74,7 +74,8 @@ test("discovers seven tools, server instructions and the thread UI resource", as
     assert.equal(history?.outputSchema?.type, "object");
     const instructions = connection.getInstructions() ?? "";
     assert.match(instructions, /including complex work with text deliverables/);
-    assert.match(instructions, /Skip simple requests and proposals for future work/);
+    assert.match(instructions, /Save requested work plans with concrete stages even when execution starts later/);
+    assert.match(instructions, /Skip simple requests, exploratory outlines, and requests to keep the plan only in chat/);
     assert.match(instructions, /Start with plan_get\(\{\}\) and reuse a matching plan/);
     for (const tool of tools) {
       assert.ok(tool.title?.trim());
@@ -106,6 +107,8 @@ test("writes are atomic, revisioned and idempotent, with optimistic concurrency"
   const created = await call("plan_create", input, sessionA);
   const initial = planSchema.parse(created.structuredContent?.plan);
   assert.equal(initial.revision, 1);
+  assert.equal(initial.currentActivityId, null);
+  assert.deepEqual(initial.activities.map(({ status }) => status), ["pending", "pending", "pending"]);
   assert.equal(initial.description, description);
   assert.deepEqual((await call("plan_create", input, sessionA)).structuredContent, created.structuredContent);
   assert.equal((await call("plan_create", { ...input, title: "Otro" }, sessionA)).structuredContent?.code, "operation_conflict");
